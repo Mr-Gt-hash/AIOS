@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to AIOS will be documented in this file.
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+---
+
+## [2.0.0] - 2026-07-29 — Modular Architecture Blueprint
+
+### Added
+- `apps/` directory for UI applications: `dashboard/`, `web/`, `docs/`, `voice-assistant/`
+- `services/` directory with 8 dedicated micro-services:
+  - `ai-gateway/`: Pluggable LLM routing, retries, token usage tracking
+  - `manager/`: Task orchestration, delegation, and sprint velocity
+  - `memory/`: Long-term and short-term memory engine (Supabase + pgvector)
+  - `auth/`: JWT authentication and Role-Based Access Control
+  - `workflow/`: n8n workflow trigger & approval engine
+  - `analytics/`: Cross-platform telemetry aggregator
+  - `notifications/`: Alerting and notification dispatcher
+  - `api/`: Core API Gateway router
+- `agents/`: Isolated 12 AI Employees modular roster (`roster.py`, `base_agent.py`)
+- `shared/`: Common Pydantic schemas, interfaces, and utility helpers
+- `infrastructure/aws/`: AWS Free Tier container manifests and `$0.00` cost guardrails
+- `data/migrations/`: Database schema migration scripts
+- `CHANGELOG.md`: Version history tracking
+- `LICENSE`: MIT License
+
+### Changed
+- Repository restructured from monolithic to modular micro-service architecture
+
+---
+
+## [1.0.0] - 2026-07-29 — Initial Production Release
+
+### Added
+- 12 AI Employees: CEO, Manager, Research, YouTube, Script, Thumbnail, SEO, Marketing, Finance, Sales, HR, Customer Support
+- 10 n8n Workflow Blueprints (Daily Briefing, Gmail, GitHub, Notion, YouTube, Analytics, etc.)
+- FastAPI backend core with JWT + RBAC security
+- OmniRouter LLM engine with OpenAI/Mock fallbacks
+- Next.js 14 Command Center Dashboard + Voice Assistant
+- AWS Free Tier ECS Task Definition + $0.00 Budget Cost Control Policy
+- GitHub Actions CI/CD pipeline
+- Pytest unit test suite (23 tests, 100% pass rate)
