@@ -1,0 +1,104 @@
+version: "3.9"
+
+services:
+  # ── Core API Gateway (v2.0) ─────────────────────────────────────
+  aios_api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.v2
+    container_name: aios_api_v2
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../config/.env
+    environment:
+      - PYTHONPATH=/app
+      - AIOS_ENV=development
+    volumes:
+      - ../:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - aios_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v2/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── n8n Workflow Engine ──────────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: aios_n8n_v2
+    ports:
+      - "5678:5678"
+    env_file:
+      - ../config/.env
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678
+    volumes:
+      - aios_n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - aios_network
+    depends_on:
+      - aios_api
+    restart: unless-stopped
+
+  # ── Redis (Session & Task Cache) ─────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: aios_redis_v2
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - aios_redis_data:/data
+    networks:
+      - aios_network
+    restart: unless-stopped
+
+  # ── Postgres (Memory & Analytics) ────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: aios_postgres_v2
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=aios
+      - POSTGRES_USER=aios_user
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-aios_dev_password}
+    volumes:
+      - aios_postgres_data:/var/lib/postgresql/data
+      - ../data/migrations:/docker-entrypoint-initdb.d
+    networks:
+      - aios_network
+    restart: unless-stopped
+
+  # ── Portainer (Container Management UI) ──────────────────────────
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: aios_portainer_v2
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - aios_portainer_data:/data
+    networks:
+      - aios_network
+    restart: unless-stopped
+
+volumes:
+  aios_n8n_data:
+  aios_redis_data:
+  aios_postgres_data:
+  aios_portainer_data:
+
+networks:
+  aios_network:
+    driver: bridge
