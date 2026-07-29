@@ -1,3 +1,5 @@
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
 import pytest
 from app.employees.ceo_ai import CEOAI
 from app.employees.schemas import TaskInput
