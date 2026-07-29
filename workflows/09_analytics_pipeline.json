@@ -1,0 +1,50 @@
+{
+  "name": "AIOS - 09 Analytics Pipeline Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */4 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Cron Trigger (Every 4 Hours)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    workflow_name: 'Analytics Pipeline',\n    trigger_type: 'cron',\n    payload: {\n      pipeline: 'aggregate_cross_platform_telemetry',\n      timeframe: 'last_4_hours'\n    },\n    context: { source: 'telemetry_pipeline' }\n  }\n}];"
+      },
+      "name": "Sanitize Analytics Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Cron Trigger (Every 4 Hours)": { "main": [[{ "node": "Sanitize Analytics Payload", "type": "main", "index": 0 }]] },
+    "Sanitize Analytics Payload": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}

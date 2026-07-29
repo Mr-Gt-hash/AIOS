@@ -1,0 +1,45 @@
+{
+  "name": "AIOS - 06 GitHub Automation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "github-event",
+        "options": {}
+      },
+      "name": "GitHub Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || {};\nreturn [{\n  json: {\n    workflow_name: 'GitHub Automation',\n    trigger_type: 'event',\n    payload: {\n      action: body.action || 'push',\n      repository: body.repository ? body.repository.full_name : 'AIOS/AIOS',\n      sender: body.sender ? body.sender.login : 'octocat',\n      issue_or_pr: body.pull_request || body.issue || null\n    },\n    context: { source: 'github' }\n  }\n}];"
+      },
+      "name": "Sanitize GitHub Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "GitHub Event Webhook": { "main": [[{ "node": "Sanitize GitHub Event", "type": "main", "index": 0 }]] },
+    "Sanitize GitHub Event": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}

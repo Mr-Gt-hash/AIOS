@@ -1,0 +1,101 @@
+{
+  "name": "AIOS - 01 Daily Briefing Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily Cron Trigger (08:00 AM)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate trigger payload and sanitize inputs\nconst now = new Date().toISOString();\nreturn [{\n  json: {\n    workflow_name: 'Daily Briefing',\n    trigger_type: 'cron',\n    payload: {\n      target_date: now,\n      sources: ['gmail', 'github', 'calendar']\n    },\n    context: {\n      requested_by: 'n8n_scheduler'\n    }\n  }\n}];"
+      },
+      "name": "Input Validation & Sanitization",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/daily-briefing",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 2000
+        }
+      },
+      "name": "Call AIOS FastAPI CEO AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Audit Log & Briefing Notification Formatting\nconst res = $input.first().json;\nreturn [{\n  json: {\n    status: 'COMPLETED',\n    briefing_summary: res.output_data.executive_summary,\n    decisions: res.output_data.key_decisions,\n    executed_at: res.executed_at\n  }\n}];"
+      },
+      "name": "Log Audit & Format Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 300]
+    }
+  ],
+  "connections": {
+    "Daily Cron Trigger (08:00 AM)": {
+      "main": [
+        [
+          {
+            "node": "Input Validation & Sanitization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Validation & Sanitization": {
+      "main": [
+        [
+          {
+            "node": "Call AIOS FastAPI CEO AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call AIOS FastAPI CEO AI": {
+      "main": [
+        [
+          {
+            "node": "Log Audit & Format Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

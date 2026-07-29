@@ -1,0 +1,50 @@
+{
+  "name": "AIOS - 07 Notion Automation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "Notion Poll Trigger (Every 2 Hours)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    workflow_name: 'Notion Automation',\n    trigger_type: 'cron',\n    payload: {\n      database: 'company_wiki_roadmap',\n      action: 'sync_tasks_and_docs'\n    },\n    context: { source: 'notion' }\n  }\n}];"
+      },
+      "name": "Sanitize Notion Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Notion Poll Trigger (Every 2 Hours)": { "main": [[{ "node": "Sanitize Notion Payload", "type": "main", "index": 0 }]] },
+    "Sanitize Notion Payload": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}

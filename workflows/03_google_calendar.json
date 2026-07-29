@@ -1,0 +1,52 @@
+{
+  "name": "AIOS - 03 Google Calendar Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 4
+            }
+          ]
+        }
+      },
+      "name": "Calendar Poll Trigger (Every 4 Hours)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    workflow_name: 'Google Calendar Sync',\n    trigger_type: 'cron',\n    payload: {\n      action: 'sync_events',\n      time_window_hours: 24\n    },\n    context: { source: 'google_calendar' }\n  }\n}];"
+      },
+      "name": "Sanitize Calendar Sync Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Calendar Poll Trigger (Every 4 Hours)": { "main": [[{ "node": "Sanitize Calendar Sync Payload", "type": "main", "index": 0 }]] },
+    "Sanitize Calendar Sync Payload": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}

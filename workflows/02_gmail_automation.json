@@ -1,0 +1,76 @@
+{
+  "name": "AIOS - 02 Gmail Automation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gmail-trigger",
+        "options": {}
+      },
+      "name": "Gmail Inbound Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate email data fields\nconst body = $json.body || {};\nif (!body.email_id || !body.sender) {\n  throw new Error('Invalid Gmail trigger payload: missing email_id or sender');\n}\nreturn [{\n  json: {\n    workflow_name: 'Gmail Automation',\n    trigger_type: 'event',\n    payload: {\n      email_id: body.email_id,\n      sender: body.sender,\n      subject: body.subject || '(No Subject)',\n      body_snippet: body.snippet || ''\n    },\n    context: {\n      source: 'gmail_api'\n    }\n  }\n}];"
+      },
+      "name": "Validate & Sanitize Email Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 2000
+        }
+      },
+      "name": "Call AIOS FastAPI Dispatcher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Gmail Inbound Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Sanitize Email Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Sanitize Email Payload": {
+      "main": [
+        [
+          {
+            "node": "Call AIOS FastAPI Dispatcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

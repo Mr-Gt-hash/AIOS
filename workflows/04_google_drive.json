@@ -1,0 +1,45 @@
+{
+  "name": "AIOS - 04 Google Drive Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "drive-file-trigger",
+        "options": {}
+      },
+      "name": "Google Drive Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || {};\nreturn [{\n  json: {\n    workflow_name: 'Google Drive Automation',\n    trigger_type: 'event',\n    payload: {\n      file_id: body.file_id || 'unknown',\n      file_name: body.file_name || 'Untitled Document',\n      mime_type: body.mime_type || 'application/octet-stream'\n    },\n    context: { source: 'google_drive' }\n  }\n}];"
+      },
+      "name": "Sanitize Drive Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Google Drive Webhook": { "main": [[{ "node": "Sanitize Drive Payload", "type": "main", "index": 0 }]] },
+    "Sanitize Drive Payload": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}

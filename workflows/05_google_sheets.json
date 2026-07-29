@@ -1,0 +1,50 @@
+{
+  "name": "AIOS - 05 Google Sheets Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "name": "Sheets Sync Trigger (Every 6 Hours)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    workflow_name: 'Google Sheets Automation',\n    trigger_type: 'cron',\n    payload: {\n      sheet_id: 'ops_metrics_v1',\n      action: 'extract_financial_and_sales_metrics'\n    },\n    context: { source: 'google_sheets' }\n  }\n}];"
+      },
+      "name": "Sanitize Sheets Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/workflows/dispatch",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000 }
+      },
+      "name": "Call AIOS Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Sheets Sync Trigger (Every 6 Hours)": { "main": [[{ "node": "Sanitize Sheets Payload", "type": "main", "index": 0 }]] },
+    "Sanitize Sheets Payload": { "main": [[{ "node": "Call AIOS Backend", "type": "main", "index": 0 }]] }
+  }
+}
