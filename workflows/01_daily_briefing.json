@@ -29,7 +29,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:8000/api/v1/workflows/daily-briefing",
+        "url": "http://host.docker.internal:8000/api/v1/workflows/daily-briefing",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

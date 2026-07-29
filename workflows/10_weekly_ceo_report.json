@@ -29,7 +29,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:8000/api/v1/workflows/weekly-ceo-report",
+        "url": "http://host.docker.internal:8000/api/v1/workflows/weekly-ceo-report",
         "sendHeaders": true,
         "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
         "sendBody": true,
