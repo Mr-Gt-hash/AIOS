@@ -90,4 +90,5 @@ pytest tests/ -v
 ### Running with Docker Compose
 ```bash
 docker-compose -f deployment/docker-compose.yml up -d
+docker-compose -f deployment/docker-compose.yml up -d --build
 ```
