@@ -5,19 +5,24 @@ Unified API Gateway exposing all micro-services + agents via RESTful endpoints.
 from __future__ import annotations
 
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, List
 
-from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi import FastAPI, HTTPException, Header, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from shared.schemas import TaskInput, LLMRequest
+from shared.schemas import TaskInput, LLMRequest, MemoryEntry, MemoryQuery
 from shared.utils import get_logger, utc_now_iso
 from agents.roster import get_agent, list_agents, get_roster
 from services.manager.orchestrator import manager_service
 from services.ai_gateway.router import gateway
+from services.memory.service import memory_service
+from services.auth.auth_service import auth_service, User
 
 logger = get_logger("aios.api")
+
+security_bearer = HTTPBearer(auto_error=False)
 
 # ── FastAPI App ───────────────────────────────────────────────────
 
@@ -37,6 +42,48 @@ app.add_middleware(
 )
 
 
+# ── Security Dependency Helper ────────────────────────────────────
+
+async def get_authenticated_user(auth: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer)) -> Dict[str, Any]:
+    """FastAPI dependency to verify bearer token (JWT) or custom API Key."""
+    if not auth or not auth.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token or API Key required."
+        )
+        
+    token_or_key = auth.credentials
+    
+    # 1. Try API Key Validation
+    apikey_rec = auth_service.validate_api_key(token_or_key)
+    if apikey_rec:
+        return {"user_id": apikey_rec.owner_id, "username": "api_key_client", "roles": ["client"]}
+        
+    # 2. Try JWT Validation
+    try:
+        claims = auth_service.verify_token(token_or_key)
+        return claims
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials or token expired."
+        )
+
+
+def check_rbac_roles(allowed_roles: List[str]):
+    """Dependency creator for Role-Based Access Control (RBAC)."""
+    def checker(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+        roles = claims.get("roles", [])
+        has_role = any(r in roles for r in allowed_roles) or "admin" in roles or "client" in roles
+        if not has_role:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access denied. Required roles: {allowed_roles}"
+            )
+        return claims
+    return checker
+
+
 # ── Health ────────────────────────────────────────────────────────
 
 @app.get("/api/v2/health", tags=["System"])
@@ -50,7 +97,220 @@ async def health():
     }
 
 
-# ── Agent Roster ──────────────────────────────────────────────────
+# ── Authentication Service Endpoints ──────────────────────────────
+
+@app.post("/api/v2/auth/register", tags=["Auth"])
+async def register(body: Dict[str, Any]):
+    username = body.get("username")
+    password = body.get("password")
+    roles = body.get("roles", ["employee"])
+    
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="Username and password are required.")
+    try:
+        user = auth_service.register_user(username, password, roles)
+        return {"status": "success", "user": user.dict()}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/v2/auth/login", tags=["Auth"])
+async def login(body: Dict[str, Any]):
+    username = body.get("username")
+    password = body.get("password")
+    
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="Username and password are required.")
+        
+    user = auth_service.authenticate_user(username, password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+        
+    token = auth_service.create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": user.dict()}
+
+
+@app.post("/api/v2/auth/apikey/generate", tags=["Auth"])
+async def generate_apikey(body: Dict[str, Any], claims: Dict[str, Any] = Depends(check_rbac_roles(["admin", "ceo"]))):
+    description = body.get("description", "Programmatic API Key")
+    owner_id = claims.get("sub", claims.get("user_id", "admin-id"))
+    
+    try:
+        raw_key = auth_service.generate_api_key(owner_id, description)
+        return {"api_key": raw_key, "description": description}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v2/auth/apikey/validate", tags=["Auth"])
+async def validate_apikey(body: Dict[str, Any]):
+    api_key = body.get("api_key")
+    if not api_key:
+        raise HTTPException(status_code=400, detail="api_key is required.")
+        
+    record = auth_service.validate_api_key(api_key)
+    if not record:
+        return {"valid": False}
+    return {"valid": True, "owner_id": record.owner_id, "description": record.description}
+
+
+@app.get("/api/v2/auth/sessions", tags=["Auth"])
+async def list_active_sessions(claims: Dict[str, Any] = Depends(check_rbac_roles(["admin"]))):
+    sessions = auth_service.list_active_sessions()
+    return {"sessions": [s.dict() for s in sessions], "count": len(sessions)}
+
+
+# ── AI Gateway Endpoints ──────────────────────────────────────────
+
+@app.post("/api/v2/gateway/chat", tags=["AI Gateway"])
+async def gateway_chat(request: LLMRequest):
+    try:
+        response = await gateway.route(request)
+        return response.dict()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v2/gateway/completion", tags=["AI Gateway"])
+async def gateway_completion(request: LLMRequest):
+    try:
+        # Wrap simple prompt if prompt is raw text or schema
+        response = await gateway.route(request)
+        return response.dict()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v2/gateway/models", tags=["AI Gateway"])
+async def list_gateway_models():
+    return {"models": ["omni-smart-v1", "omni-expert-v1", "mock-v2"]}
+
+
+@app.get("/api/v2/gateway/usage", tags=["AI Gateway"])
+async def get_gateway_usage():
+    return gateway.get_usage_stats()
+
+
+@app.get("/api/v2/gateway/health", tags=["AI Gateway"])
+async def gateway_provider_health():
+    # Health checks registering provider responses
+    return {"status": "healthy", "providers": list(gateway._providers.keys())}
+
+
+# ── Manager Service Endpoints ─────────────────────────────────────
+
+@app.post("/api/v2/manager/parse", tags=["Manager"])
+async def manager_parse_query(body: Dict[str, Any]):
+    query = body.get("query")
+    if not query:
+        raise HTTPException(status_code=400, detail="Query string is required.")
+    parsed = await manager_service.parse_and_classify_query(query)
+    return parsed
+
+
+@app.post("/api/v2/manager/dispatch", tags=["Manager"])
+async def manager_dispatch_task(body: Dict[str, Any]):
+    target_employee = body.get("target_employee")
+    action = body.get("action")
+    parameters = body.get("parameters", {})
+    priority = body.get("priority", "NORMAL")
+    
+    if not target_employee or not action:
+        raise HTTPException(status_code=400, detail="target_employee and action are required.")
+    try:
+        result = await manager_service.dispatch_task(target_employee, action, parameters, priority)
+        return result.dict()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v2/manager/dashboard", tags=["Manager"])
+async def get_manager_dashboard():
+    return manager_service.get_dashboard()
+
+
+@app.get("/api/v2/manager/approvals/pending", tags=["Manager"])
+async def list_pending_approvals():
+    return {
+        "pending": [a.dict() for a in manager_service.approvals.list_pending()],
+        "count": len(manager_service.approvals.list_pending()),
+    }
+
+
+@app.post("/api/v2/manager/approvals/{approval_id}/approve", tags=["Manager"])
+async def approve_action(approval_id: str):
+    try:
+        req = manager_service.approvals.approve(approval_id)
+        return req.dict()
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.post("/api/v2/manager/approvals/{approval_id}/reject", tags=["Manager"])
+async def reject_action(approval_id: str):
+    try:
+        req = manager_service.approvals.reject(approval_id)
+        return req.dict()
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# ── Memory Service Endpoints ──────────────────────────────────────
+
+@app.post("/api/v2/memory", tags=["Memory"])
+async def create_memory_entry(entry: MemoryEntry):
+    try:
+        res = memory_service.create_memory(entry)
+        return res.dict()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v2/memory/{memory_id}", tags=["Memory"])
+async def get_memory_entry(memory_id: str):
+    entry = memory_service.get_memory(memory_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail=f"Memory '{memory_id}' not found.")
+    return entry.dict()
+
+
+@app.put("/api/v2/memory/{memory_id}", tags=["Memory"])
+async def update_memory_entry(memory_id: str, body: Dict[str, Any]):
+    content = body.get("content")
+    metadata = body.get("metadata")
+    if content is None:
+        raise HTTPException(status_code=400, detail="content attribute is required.")
+        
+    entry = memory_service.update_memory(memory_id, content, metadata)
+    if not entry:
+        raise HTTPException(status_code=404, detail=f"Memory '{memory_id}' not found.")
+    return entry.dict()
+
+
+@app.delete("/api/v2/memory/{memory_id}", tags=["Memory"])
+async def delete_memory_entry(memory_id: str):
+    success = memory_service.delete_memory(memory_id)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Memory '{memory_id}' not found.")
+    return {"status": "deleted"}
+
+
+@app.post("/api/v2/memory/search", tags=["Memory"])
+async def search_memories(query: MemoryQuery):
+    results = memory_service.search_memories(query)
+    return {"results": [r.dict() for r in results], "count": len(results)}
+
+
+@app.post("/api/v2/memory/cleanup", tags=["Memory"])
+async def cleanup_memories(body: Optional[Dict[str, Any]] = None):
+    days = (body or {}).get("retention_days", 30)
+    count = memory_service.cleanup_old_memories(retention_days=days)
+    return {"status": "success", "cleaned_count": count}
+
+
+# ── Agent Roster Endpoints ────────────────────────────────────────
 
 @app.get("/api/v2/agents", tags=["Agents"])
 async def list_all_agents():
@@ -85,55 +345,6 @@ async def execute_agent_task(employee_id: str, body: Dict[str, Any]):
     except Exception as e:
         logger.error(f"Agent execute error: {e}")
         raise HTTPException(status_code=500, detail=f"Agent execution failed: {str(e)}")
-
-
-# ── AI Gateway ────────────────────────────────────────────────────
-
-@app.post("/api/v2/gateway/llm", tags=["AI Gateway"])
-async def route_llm_request(request: LLMRequest):
-    try:
-        response = await gateway.route(request)
-        return response.dict()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.get("/api/v2/gateway/usage", tags=["AI Gateway"])
-async def get_gateway_usage():
-    return gateway.get_usage_stats()
-
-
-# ── Manager Service ───────────────────────────────────────────────
-
-@app.get("/api/v2/manager/dashboard", tags=["Manager"])
-async def get_manager_dashboard():
-    return manager_service.get_dashboard()
-
-
-@app.get("/api/v2/manager/approvals/pending", tags=["Manager"])
-async def list_pending_approvals():
-    return {
-        "pending": [a.dict() for a in manager_service.approvals.list_pending()],
-        "count": len(manager_service.approvals.list_pending()),
-    }
-
-
-@app.post("/api/v2/manager/approvals/{approval_id}/approve", tags=["Manager"])
-async def approve_action(approval_id: str):
-    try:
-        req = manager_service.approvals.approve(approval_id)
-        return req.dict()
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-
-
-@app.post("/api/v2/manager/approvals/{approval_id}/reject", tags=["Manager"])
-async def reject_action(approval_id: str):
-    try:
-        req = manager_service.approvals.reject(approval_id)
-        return req.dict()
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
 
 
 # ── CEO Briefing Shortcut ─────────────────────────────────────────

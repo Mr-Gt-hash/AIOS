@@ -46,27 +46,39 @@
 
 ## Core Components
 
-### 1. Backend Core (`backend/app`)
-- **FastAPI**: Async, high-performance web framework providing open standard REST APIs and OpenAPI documentation (`/docs`).
-- **Security & RBAC**: JWT Bearer token authentication with Role-Based Access Control (`admin`, `ceo`, `manager`, `employee`, `auditor`).
-- **Audit & Logging**: Structured JSON logger capturing timestamps, employee IDs, task IDs, and calculated KPIs for total governance.
+### 1. Unified API Gateway (`services/api`)
+- **FastAPI**: Async, high-performance web framework providing open standard REST APIs and OpenAPI documentation (`/docs`) for all modular services and agents.
 
-### 2. OmniRouter LLM Engine (`backend/app/llm`)
-- **Pluggable Interface**: Abstract `BaseLLMProvider` interface permitting seamless integration of any AI vendor.
+### 2. AI Gateway Service (`services/ai_gateway`)
+- **Pluggable Interface**: Abstract `BaseProvider` interface permitting seamless integration of any AI vendor.
 - **OmniRouter Primary Router**: Direct API integration with OmniRouter API endpoint.
-- **Resilient Fallback Engine**: Automatic priority cascade (`omni_router` -> `openai` -> `mock`).
+- **Resilient Fallback Engine**: Automatic priority cascade (`omni_router` -> `openai` -> `mock`) with exponential backoff and timeouts.
+- **APIs**: Exposes `/chat`, `/completion`, `/models`, `/usage`, `/health`.
 
-### 3. AI Employee Engine (`backend/app/employees`)
-- **BaseEmployee Contract**: Standardized object framework requiring:
-  1. `purpose` & `responsibilities`
-  2. Prompt versioning (`prompts/*.txt`)
-  3. `execute_task()` pipeline
-  4. `calculate_kpis()` evaluation logic
-- **CEO AI (Employee #01)**: Strategic decision maker, daily briefing synthesizer, task delegator, and risk evaluator.
+### 3. Manager AI Service (`services/manager`)
+- **Task Parser**: Parses raw query input into structured TaskInput objects.
+- **Intent Classifier**: Categorizes tasks by department/agent (e.g. SEO, Script, Support).
+- **Orchestrator / Dispatcher**: Dispatches tasks to designated agents and schedules workflows.
+
+### 4. Memory Service (`services/memory`)
+- **Storage Layer**: SQLite-based engine for storing session, user, project, and workflow memory.
+- **Semantic/Keyword Search**: Allows employees to query historical contexts.
+- **APIs**: Exposes CRUD endpoints and search APIs.
+
+### 5. Authentication Service (`services/auth`)
+- **Identity Manager**: Handles user registration and password hashing.
+- **JWT & RBAC**: Issues security tokens and validates roles (`admin`, `ceo`, `manager`, etc.).
+- **API Keys**: Exposes secure key generation and validation for programmatic access (e.g. n8n).
+
+### 6. AI Employee Engine (`agents/`)
+- **BaseAgent Contract**: Standardized object framework requiring departments, KPIs, and execution pipelines.
+- **CEO AI (Employee #01)**: Strategic decision maker, daily briefing synthesizer, and risk evaluator.
+- **12 Employees Registry**: Complete roster definition file (`roster.py`).
 
 ---
 
 ## Security Guidelines
-1. **Secret Encryption**: All keys stored in environment variables (`config/.env`) and loaded via Pydantic `Settings`.
-2. **Least Privilege**: Endpoints guarded by `RoleChecker` dependencies.
+1. **Secret Encryption**: All keys stored in environment variables (`.env`) and loaded via Pydantic `Settings`.
+2. **Least Privilege**: Endpoints guarded by `RoleChecker` dependencies and JWT security.
 3. **High-Impact Human Confirmation**: Tasks flagged as `HIGH` or `CRITICAL` risk pause in `PENDING_APPROVAL` status prior to execution.
+

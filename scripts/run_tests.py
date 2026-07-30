@@ -15,7 +15,7 @@ print(f"Running AIOS test suite with Python path: {backend_dir}")
 
 try:
     import pytest
-    exit_code = pytest.main(["tests", "-v"])
+    exit_code = pytest.main(["tests", "scripts/test_v2_migration.py", "-v"])
     sys.exit(exit_code)
 except ImportError:
     print("pytest not found in environment. Attempting stdlib unittest runner...")
