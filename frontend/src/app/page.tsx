@@ -6,6 +6,8 @@ import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeDashboard } from "../components/EmployeeDashboard";
 import { WorkflowDashboard } from "../components/WorkflowDashboard";
 import { ConfirmationModal } from "../components/ConfirmationModal";
+import { VoiceSettings } from "../components/VoiceSettings";
+import { MobileCompanion } from "../components/MobileCompanion";
 import { Layers, ShieldCheck, Users, Workflow, Sun, Moon } from "lucide-react";
 
 export default function CommandCenter() {
@@ -60,6 +62,12 @@ export default function CommandCenter() {
       <section>
         <VoiceAssistant onRequestConfirmation={triggerConfirmation} />
       </section>
+
+      {/* Settings & Mobile widgets grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <VoiceSettings />
+        <MobileCompanion backendUrl={backendUrl} />
+      </div>
 
       {/* Dashboard Tab Navigation Bar */}
       <div className="flex border-b border-gray-800/80 gap-6">
