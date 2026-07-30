@@ -3,6 +3,24 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.4.0-beta] - 2026-07-30 — Sprint 5 Beta Release
+
+### Added
+- **Security Foundation**:
+  - `RateLimiter`: Sliding window token bucket request tracker protecting public endpoints from high-throughput spam.
+  - `pentest_checklist.md`: Hardening parameters detailing JWT token encryption, SSL reverse proxy setup, input sanitization rules, and role constraints.
+- **In-Memory Caching (API Optimization)**:
+  - `InMemoryCache`: Thread-safe caching layer supporting key mappings, hits/misses logging, and automatic expiration TTL.
+  - Caches identical `LLMRequest` prompts inside `AIGateway` router reducing duplicate run latencies to 0ms.
+- **Background Task Scheduler (Intelligent Scheduling)**:
+  - `BackgroundScheduler`: Asynchronous job runner checking queue states, supporting cron intervals and scheduled delayed tasks.
+  - Scheduler endpoints `POST /api/v2/system/scheduler/job` and `GET /api/v2/system/scheduler/jobs` exposed.
+- **Backup Disaster Recovery**:
+  - `restore_backup.sh`: Shell script supporting SQLite restoration overlays.
+- **New Test Suite**: Evaluated `tests/test_v2_sprint5.py` (74/74 total tests passing).
+
+---
+
 ## [2.3.0-beta] - 2026-07-30 — Sprint 4 Beta Release
 
 ### Added
