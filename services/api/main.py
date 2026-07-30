@@ -23,6 +23,8 @@ from integrations.google_workspace import google_client
 from integrations.github_automation import github_client
 from integrations.notion_sync import notion_client
 from integrations.aws_infrastructure import aws_client
+from shared.rate_limiter import api_rate_limiter
+from services.manager.scheduler import background_scheduler
 
 logger = get_logger("aios.api")
 
@@ -36,7 +38,16 @@ app = FastAPI(
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    dependencies=[Depends(api_rate_limiter)]
 )
+
+@app.on_event("startup")
+async def startup_event():
+    background_scheduler.start()
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await background_scheduler.stop()
 
 app.add_middleware(
     CORSMiddleware,
@@ -454,6 +465,35 @@ async def get_system_logs():
             "timestamp": utc_now_iso()
         })
     return {"logs": formatted_logs}
+
+
+@app.post("/api/v2/system/scheduler/job", tags=["System"])
+async def add_scheduler_job(body: Dict[str, Any]):
+    target_employee = body.get("target_employee")
+    action = body.get("action")
+    parameters = body.get("parameters", {})
+    delay = body.get("delay_seconds", 0)
+    interval = body.get("interval_seconds")
+    priority = body.get("priority", "NORMAL")
+    
+    if not target_employee or not action:
+        raise HTTPException(status_code=400, detail="target_employee and action are required.")
+        
+    job_id = await background_scheduler.schedule_job(
+        target_employee=target_employee,
+        action=action,
+        parameters=parameters,
+        delay_seconds=delay,
+        interval_seconds=interval,
+        priority=priority
+    )
+    return {"status": "scheduled", "job_id": job_id}
+
+
+@app.get("/api/v2/system/scheduler/jobs", tags=["System"])
+async def list_scheduler_jobs():
+    jobs = await background_scheduler.list_jobs()
+    return {"jobs": jobs, "count": len(jobs)}
 
 
 # ── External Integrations Endpoints ───────────────────────────────
