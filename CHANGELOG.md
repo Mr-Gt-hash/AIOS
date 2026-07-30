@@ -3,6 +3,22 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.2.0-beta] - 2026-07-30 — Sprint 3 Beta Release
+
+### Added
+- **Dashboard Foundation**: Navigation tabs (CEO Overview, Employees management, n8n Workflows) client-side routing and Light/Dark CSS theme toggle support.
+- **CEO Dashboard**: Visual cards showing system operational health status, active vs idle agents count, total execute calls count, average latency calculation, estimated token/USD costs tracking, registered LLM active providers, and audit log streams feeds.
+- **AI Employee Management**: Dynamic roster list, agent active/pause toggling status mapping, and manual query task executor form.
+- **Workflow Blueprints Manager**: Interactive list of 15 blueprints, manual triggers execution triggers, logs lists, and run retry controls.
+- **Vocal Assistant Upgrade**: WebSpeech SpeechRecognition capture routing via `/api/v2/manager/parse` and `/api/v2/manager/dispatch` endpoints, SpeechSynthesis vocal output summaries, and chat dialogue logs history.
+- **System Monitoring API Core**: Latency, total calls count, token cost track estimates, and toggling agent states controls.
+- **New Test Suite**: Evaluated `tests/test_v2_system_monitoring.py` (66/66 total tests passing).
+
+### Changed
+- Integrated client styles and frontend transition animations in `globals.css`.
+
+---
+
 ## [2.1.0-beta] - 2026-07-30 — Sprint 2 Beta Release
 
 ### Added
