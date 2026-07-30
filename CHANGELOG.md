@@ -3,6 +3,23 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.3.0-beta] - 2026-07-30 — Sprint 4 Beta Release
+
+### Added
+- **GitHub & CI/CD Pipeline**: Configured `.github/workflows/ci.yml` automation runner conducting python syntax compile checks, running pytest executions, and dry-building docker images.
+- **External Integration Clients**:
+  - `GoogleWorkspaceClient`: OAuth endpoints sending emails (Gmail), inserting calendar events, uploading to Drive, and updating spreadsheets cell values.
+  - `GitHubClient`: provisioner triggering repository issue creations, PR submissions, and metadata reports.
+  - `NotionClient`: page document markup syncer and DB logger.
+  - `YouTubeSocialClient`: video publishing uploads, metadata updates, and LinkedIn / X tweet publishers.
+  - `AWSInfrastructureClient`: database S3 uploaders, secret mappers, and CloudWatch audit trackers.
+  - *Note: All integrations default to simulated local execution logs if credentials are absent.*
+- **DevOps Staging Configs**: Nginx reverse proxy configuration (`nginx.conf`), multi-container production Compose stack (`docker-compose.prod.yml`), and database automated compress-upload script (`backup_restore.sh`).
+- **Integrations REST APIs**: Exposes endpoints `/google/email`, `/github/issue`, `/notion/sync`, and `/aws/backup` under API gateway namespace.
+- **New Test Suite**: Evaluated `tests/test_v2_integrations.py` (71/71 total tests passing).
+
+---
+
 ## [2.2.0-beta] - 2026-07-30 — Sprint 3 Beta Release
 
 ### Added
