@@ -3,6 +3,75 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.4.0-beta] - 2026-07-30 — Sprint 5 Beta Release
+
+### Added
+- **Security Foundation**:
+  - `RateLimiter`: Sliding window token bucket request tracker protecting public endpoints from high-throughput spam.
+  - `pentest_checklist.md`: Hardening parameters detailing JWT token encryption, SSL reverse proxy setup, input sanitization rules, and role constraints.
+- **In-Memory Caching (API Optimization)**:
+  - `InMemoryCache`: Thread-safe caching layer supporting key mappings, hits/misses logging, and automatic expiration TTL.
+  - Caches identical `LLMRequest` prompts inside `AIGateway` router reducing duplicate run latencies to 0ms.
+- **Background Task Scheduler (Intelligent Scheduling)**:
+  - `BackgroundScheduler`: Asynchronous job runner checking queue states, supporting cron intervals and scheduled delayed tasks.
+  - Scheduler endpoints `POST /api/v2/system/scheduler/job` and `GET /api/v2/system/scheduler/jobs` exposed.
+- **Backup Disaster Recovery**:
+  - `restore_backup.sh`: Shell script supporting SQLite restoration overlays.
+- **New Test Suite**: Evaluated `tests/test_v2_sprint5.py` (74/74 total tests passing).
+
+---
+
+## [2.3.0-beta] - 2026-07-30 — Sprint 4 Beta Release
+
+### Added
+- **GitHub & CI/CD Pipeline**: Configured `.github/workflows/ci.yml` automation runner conducting python syntax compile checks, running pytest executions, and dry-building docker images.
+- **External Integration Clients**:
+  - `GoogleWorkspaceClient`: OAuth endpoints sending emails (Gmail), inserting calendar events, uploading to Drive, and updating spreadsheets cell values.
+  - `GitHubClient`: provisioner triggering repository issue creations, PR submissions, and metadata reports.
+  - `NotionClient`: page document markup syncer and DB logger.
+  - `YouTubeSocialClient`: video publishing uploads, metadata updates, and LinkedIn / X tweet publishers.
+  - `AWSInfrastructureClient`: database S3 uploaders, secret mappers, and CloudWatch audit trackers.
+  - *Note: All integrations default to simulated local execution logs if credentials are absent.*
+- **DevOps Staging Configs**: Nginx reverse proxy configuration (`nginx.conf`), multi-container production Compose stack (`docker-compose.prod.yml`), and database automated compress-upload script (`backup_restore.sh`).
+- **Integrations REST APIs**: Exposes endpoints `/google/email`, `/github/issue`, `/notion/sync`, and `/aws/backup` under API gateway namespace.
+- **New Test Suite**: Evaluated `tests/test_v2_integrations.py` (71/71 total tests passing).
+
+---
+
+## [2.2.0-beta] - 2026-07-30 — Sprint 3 Beta Release
+
+### Added
+- **Dashboard Foundation**: Navigation tabs (CEO Overview, Employees management, n8n Workflows) client-side routing and Light/Dark CSS theme toggle support.
+- **CEO Dashboard**: Visual cards showing system operational health status, active vs idle agents count, total execute calls count, average latency calculation, estimated token/USD costs tracking, registered LLM active providers, and audit log streams feeds.
+- **AI Employee Management**: Dynamic roster list, agent active/pause toggling status mapping, and manual query task executor form.
+- **Workflow Blueprints Manager**: Interactive list of 15 blueprints, manual triggers execution triggers, logs lists, and run retry controls.
+- **Vocal Assistant Upgrade**: WebSpeech SpeechRecognition capture routing via `/api/v2/manager/parse` and `/api/v2/manager/dispatch` endpoints, SpeechSynthesis vocal output summaries, and chat dialogue logs history.
+- **System Monitoring API Core**: Latency, total calls count, token cost track estimates, and toggling agent states controls.
+- **New Test Suite**: Evaluated `tests/test_v2_system_monitoring.py` (66/66 total tests passing).
+
+### Changed
+- Integrated client styles and frontend transition animations in `globals.css`.
+
+---
+
+## [2.1.0-beta] - 2026-07-30 — Sprint 2 Beta Release
+
+### Added
+- **AI Employee Framework**: Modular `BaseAgent` class with initialization/shutdown lifecycle hooks, capability registration schema, and diagnostic `check_health` pings.
+- **Roster & Registry**: Registry mapping supporting both fully modular sub-agent files and legacy wrappers to achieve complete backward compatibility.
+- **Production Specialized Agents**:
+  - `ResearchAgent`: Cybersecurity vulnerability scans, AWS updates tracker, and trend detection.
+  - `YouTubeAgent`: Video topic pitch ideas, SEO keyword research, and upload content calendar scheduler.
+  - `ScriptAgent`: Narrative long-form script structures, shorts scripts, hooks, and call-to-actions.
+  - `SEOAgent`: Optimized metadata titles, descriptions, and tags.
+  - `MarketingAgent`: Promotional LinkedIn and X posts, blog copy, and onboarding email campaigns.
+- **Manager AI Integration**: Capabilities-based task auto-routing, sequential execution response aggregator, and prioritized execution batch queuing.
+- **Unified API Endpoints**: Exposes `/health`, `/capabilities` under Agent routes, and `/batch`, `/aggregate` under Manager routes.
+- **Workflows Blueprints**: Added marketing campaign sequence (14) and daily cybersecurity scanner (15) JSON files.
+- **New Test Suites**: Validated with `test_v2_agents_framework.py`, `test_v2_specialized_agents.py`, and `test_v2_manager_routing.py` (64/64 total tests passing).
+
+---
+
 ## [2.0.0-alpha] - 2026-07-30 — Sprint 1 Alpha Release
 
 ### Added

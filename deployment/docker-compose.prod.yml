@@ -1,0 +1,54 @@
+services:
+  # Traefik / Nginx Reverse Proxy
+  reverse-proxy:
+    image: nginx:alpine
+    container_name: aios-nginx-proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - aios-network
+
+  # FastAPI Backend Services Gateway v2.0
+  backend:
+    build:
+      context: ../
+      dockerfile: deployment/Dockerfile.v2
+    container_name: aios-backend-service
+    environment:
+      - ENV=production
+      - DEBUG=False
+      - PROJECT_NAME=AIOS Core API Gateway v2.0
+      - PRIMARY_LLM_PROVIDER=omni_router
+      - JWT_SECRET_KEY=change_this_to_a_secure_32_byte_secret_in_production
+    ports:
+      - "8000"
+    volumes:
+      - backend-db-volume:/app/data
+    networks:
+      - aios-network
+
+  # Next.js Frontend Web Control Center Panel
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: aios-frontend-web
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost
+    ports:
+      - "3000"
+    networks:
+      - aios-network
+
+volumes:
+  backend-db-volume:
+    name: aios-databases-data-store
+
+networks:
+  aios-network:
+    name: aios-internal-mesh-network

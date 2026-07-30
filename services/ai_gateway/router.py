@@ -12,6 +12,7 @@ import httpx
 
 from shared.schemas import LLMRequest, LLMResponse
 from shared.utils import get_logger
+from shared.cache import performance_cache
 
 logger = get_logger("aios.ai-gateway")
 
@@ -125,7 +126,18 @@ class AIGateway:
         request: LLMRequest,
         max_retries: int = 3,
     ) -> LLMResponse:
-        """Route request through primary provider, fallback on failure."""
+        """Route request through primary provider, fallback on failure, check cache first."""
+        # Calculate cache key
+        prompt_hash = hash(request.prompt)
+        sys_hash = hash(request.system_prompt or "")
+        cache_key = f"llm:{prompt_hash}:{sys_hash}:{request.model or 'default'}:{request.temperature}"
+        
+        # Check cache
+        cached_resp = performance_cache.get(cache_key)
+        if cached_resp is not None:
+            logger.info(f"AI Gateway: CACHE HIT for prompt hash {prompt_hash}")
+            return cached_resp
+
         preferred = request.preferred_provider or self._primary
         fallback_chain = [preferred] + [p for p in ["omni_router", "mock"] if p != preferred]
 
@@ -153,6 +165,8 @@ class AIGateway:
                         f"AI Gateway: routed via '{provider_name}' | "
                         f"tokens={response.tokens_used} | latency={latency_ms}ms"
                     )
+                    # Cache response
+                    performance_cache.set(cache_key, response, ttl_seconds=300)
                     return response
                 except Exception as e:
                     backoff = 2 ** (attempt - 1)
