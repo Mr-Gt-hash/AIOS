@@ -229,6 +229,34 @@ async def get_manager_dashboard():
     return manager_service.get_dashboard()
 
 
+@app.post("/api/v2/manager/batch", tags=["Manager"])
+async def manager_execute_batch(body: Dict[str, Any]):
+    tasks_raw = body.get("tasks", [])
+    tasks = []
+    for t in tasks_raw:
+        tasks.append(TaskInput(
+            task_id=t.get("task_id", f"task-{uuid.uuid4().hex[:8]}"),
+            action=t.get("action", "generic_task"),
+            parameters=t.get("parameters", {}),
+            context=t.get("context", {}),
+            priority=t.get("priority", "NORMAL"),
+            requested_by="manager_batch"
+        ))
+    try:
+        results = await manager_service.execute_batch_prioritized(tasks)
+        return {"results": [r.dict() for r in results], "count": len(results)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v2/manager/aggregate", tags=["Manager"])
+async def manager_aggregate_responses(body: Dict[str, Any]):
+    task_ids = body.get("task_ids", [])
+    if not task_ids:
+        raise HTTPException(status_code=400, detail="task_ids list is required.")
+    return manager_service.aggregate_responses(task_ids)
+
+
 @app.get("/api/v2/manager/approvals/pending", tags=["Manager"])
 async def list_pending_approvals():
     return {
@@ -322,6 +350,26 @@ async def get_agent_profile(employee_id: str):
     try:
         agent = get_agent(employee_id)
         return agent.get_profile()
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/v2/agents/{employee_id}/health", tags=["Agents"])
+async def get_agent_health(employee_id: str):
+    try:
+        agent = get_agent(employee_id)
+        res = await agent.check_health()
+        return res
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/v2/agents/{employee_id}/capabilities", tags=["Agents"])
+async def get_agent_capabilities(employee_id: str):
+    try:
+        agent = get_agent(employee_id)
+        caps = agent.get_capabilities() if hasattr(agent, "get_capabilities") else {}
+        return {"employee_id": employee_id, "capabilities": caps}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 

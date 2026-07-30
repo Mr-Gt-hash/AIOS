@@ -1,0 +1,91 @@
+{
+  "name": "AIOS - 15 Cybersecurity Research & Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "name": "Daily Research Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v2/agents/research_ai/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"cybersecurity_research\",\n  \"parameters\": {\n    \"target_scope\": \"vulnerabilities and zero-day threats\"\n  }\n}",
+        "options": {}
+      },
+      "name": "Trigger Threat Scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v2/agents/marketing_ai/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"generate_social_posts\",\n  \"parameters\": {\n    \"announcement_text\": \"New Cybersecurity Alert: {{ $json.output_data.summary }}\"\n  }\n}",
+        "options": {}
+      },
+      "name": "Draft Security Tweet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Daily Research Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Trigger Threat Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Threat Scan": {
+      "main": [
+        [
+          {
+            "node": "Draft Security Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

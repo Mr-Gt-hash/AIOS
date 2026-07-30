@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import uuid
+import asyncio
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -19,7 +20,7 @@ logger = get_logger("aios.manager")
 class SprintTracker:
     """Lightweight sprint velocity tracker for Manager AI."""
 
-    def __init__(self, sprint_name: str = "Sprint-1"):
+    def __init__(self, sprint_name: str = "Sprint-2"):
         self.sprint_name = sprint_name
         self.tasks_completed: int = 0
         self.tasks_pending: int = 0
@@ -101,7 +102,7 @@ class ApprovalManager:
 class ManagerService:
     """
     AIOS Manager Service — Orchestrates task delegation, sprint tracking,
-    and approval management across all 12 AI Employees.
+    agent capability routing, priority management, and response aggregation.
     """
 
     def __init__(self):
@@ -109,6 +110,14 @@ class ManagerService:
         self.approvals = ApprovalManager()
         self._delegation_log: List[Dict[str, Any]] = []
         self._execution_log: List[Dict[str, Any]] = []
+        
+        # Priority mapping score
+        self.priority_weights = {
+            "CRITICAL": 4,
+            "HIGH": 3,
+            "NORMAL": 2,
+            "LOW": 1
+        }
 
     def delegate(self, task: TaskInput, target_employee: str) -> Dict[str, Any]:
         """Log task delegation to a target AI Employee."""
@@ -136,17 +145,91 @@ class ManagerService:
         self._execution_log.append({
             "task_id": result.task_id,
             "employee_id": result.employee_id,
+            "employee_name": result.employee_name,
             "status": result.status,
+            "output_data": result.output_data,
             "tokens_used": result.tokens_used,
             "executed_at": result.executed_at,
             "error": result.error_message,
         })
 
+    # ── Sprint 2: Capability Router ───────────────────────────────
+
+    def find_agent_for_action(self, action: str) -> Optional[str]:
+        """Matches a requested action against all agent capabilities."""
+        from agents.registry import get_roster_registry
+        
+        # Exact match check
+        for employee_id, agent in get_roster_registry().items():
+            if action in agent.get_capabilities():
+                return employee_id
+                
+        # Substring/Fuzzy match check
+        for employee_id, agent in get_roster_registry().items():
+            for capability in agent.get_capabilities():
+                if capability in action.lower() or action.lower() in capability:
+                    return employee_id
+                    
+        return None
+
+    # ── Sprint 2: Response Aggregator ─────────────────────────────
+
+    def aggregate_responses(self, task_ids: List[str]) -> Dict[str, Any]:
+        """Aggregate output parameters and KPI logs for a set of tasks."""
+        aggregated_output: Dict[str, Any] = {}
+        total_tokens = 0
+        completed_count = 0
+        failed_count = 0
+        
+        for tid in task_ids:
+            found = False
+            for entry in self._execution_log:
+                if entry["task_id"] == tid:
+                    found = True
+                    total_tokens += entry.get("tokens_used", 0)
+                    if entry["status"] == "SUCCESS":
+                        completed_count += 1
+                        # Merge output dictionary
+                        out = entry.get("output_data", {})
+                        if isinstance(out, dict):
+                            aggregated_output.update(out)
+                    else:
+                        failed_count += 1
+            if not found:
+                logger.warning(f"Task '{tid}' not found in execution logs.")
+                
+        return {
+            "aggregated_output": aggregated_output,
+            "total_tokens_used": total_tokens,
+            "tasks_completed": completed_count,
+            "tasks_failed": failed_count,
+            "timestamp": utc_now_iso()
+        }
+
+    # ── Sprint 2: Priority Execution ─────────────────────────────
+
+    async def execute_batch_prioritized(self, tasks: List[TaskInput]) -> List[ExecutionResult]:
+        """Sort tasks by priority weight and execute sequentially."""
+        # Sort desc by weight score
+        sorted_tasks = sorted(
+            tasks,
+            key=lambda t: self.priority_weights.get(t.priority, 2),
+            reverse=True
+        )
+        
+        results: List[ExecutionResult] = []
+        for task in sorted_tasks:
+            logger.info(f"Priority Execution: processing {task.task_id} (Priority={task.priority})")
+            # Auto-route to correct agent
+            employee_id = self.find_agent_for_action(task.action) or "manager_ai"
+            result = await self.dispatch_task(employee_id, task.action, task.parameters, task.priority)
+            results.append(result)
+            
+        return results
+
+    # ── Task Parser & Intent Classifier ──────────────────────────
+
     async def parse_and_classify_query(self, query: str) -> Dict[str, Any]:
-        """
-        Task Parser & Intent Classifier:
-        Uses AI Gateway to classify user intent and extract structured task attributes.
-        """
         from services.ai_gateway.router import gateway
         
         prompt = (
@@ -167,7 +250,6 @@ class ManagerService:
             req = LLMRequest(prompt=prompt, system_prompt=system, preferred_provider="mock")
             resp = await gateway.route(req)
             data = json.loads(resp.content)
-            # Default fallbacks
             return {
                 "action": data.get("action", "generic_task"),
                 "target_employee": data.get("target_employee", "manager_ai"),
@@ -184,10 +266,6 @@ class ManagerService:
             }
 
     async def dispatch_task(self, target_employee: str, action: str, parameters: Dict[str, Any], priority: str = "NORMAL") -> ExecutionResult:
-        """
-        Workflow Dispatcher:
-        Instantiates task, registers delegation, and triggers agent execution.
-        """
         from agents.roster import get_agent
         
         task = TaskInput(
@@ -219,7 +297,6 @@ class ManagerService:
             return fail_res
 
     def get_dashboard(self) -> Dict[str, Any]:
-        """Return manager dashboard summary."""
         return {
             "sprint_summary": self.sprint.get_summary(),
             "pending_approvals": len(self.approvals.list_pending()),

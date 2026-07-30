@@ -1,0 +1,119 @@
+{
+  "name": "AIOS - 14 Marketing Campaign Orchestration",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "marketing-campaign",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v2/agents/script_ai/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"write_long_form_script\",\n  \"parameters\": {\n    \"topic\": \"{{ $json.body.topic }}\",\n    \"duration_minutes\": 5\n  }\n}",
+        "options": {}
+      },
+      "name": "Call Script AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v2/agents/seo_ai/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"generate_metadata\",\n  \"parameters\": {\n    \"core_topic\": \"{{ $json.output_data.script[:200] }}\"\n  }\n}",
+        "options": {}
+      },
+      "name": "Call SEO AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v2/agents/marketing_ai/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"generate_social_posts\",\n  \"parameters\": {\n    \"announcement_text\": \"{{ $json.output_data.seo_score }}\"\n  }\n}",
+        "options": {}
+      },
+      "name": "Call Marketing AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [950, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Call Script AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Script AI": {
+      "main": [
+        [
+          {
+            "node": "Call SEO AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call SEO AI": {
+      "main": [
+        [
+          {
+            "node": "Call Marketing AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
