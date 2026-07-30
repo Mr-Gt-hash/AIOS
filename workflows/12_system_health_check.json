@@ -1,0 +1,69 @@
+{
+  "name": "AIOS - 12 System Health Check Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "name": "Interval Trigger (15m)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://host.docker.internal:8000/api/v2/health",
+        "sendHeaders": false,
+        "options": {}
+      },
+      "name": "Check Health Endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://host.docker.internal:8000/api/v2/gateway/health",
+        "sendHeaders": false,
+        "options": {}
+      },
+      "name": "Check Gateway Providers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Interval Trigger (15m)": {
+      "main": [
+        [
+          {
+            "node": "Check Health Endpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Health Endpoint": {
+      "main": [
+        [
+          {
+            "node": "Check Gateway Providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

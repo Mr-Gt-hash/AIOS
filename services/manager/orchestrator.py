@@ -5,11 +5,12 @@ and human-in-the-loop approval management.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from shared.schemas import TaskInput, ExecutionResult, ApprovalRequest
+from shared.schemas import TaskInput, ExecutionResult, ApprovalRequest, LLMRequest
 from shared.utils import get_logger, utc_now_iso
 
 logger = get_logger("aios.manager")
@@ -107,6 +108,7 @@ class ManagerService:
         self.sprint = SprintTracker()
         self.approvals = ApprovalManager()
         self._delegation_log: List[Dict[str, Any]] = []
+        self._execution_log: List[Dict[str, Any]] = []
 
     def delegate(self, task: TaskInput, target_employee: str) -> Dict[str, Any]:
         """Log task delegation to a target AI Employee."""
@@ -130,6 +132,91 @@ class ManagerService:
             logger.info(f"Task '{result.task_id}' completed by '{result.employee_name}'")
         else:
             logger.warning(f"Task '{result.task_id}' status={result.status} by '{result.employee_name}'")
+        
+        self._execution_log.append({
+            "task_id": result.task_id,
+            "employee_id": result.employee_id,
+            "status": result.status,
+            "tokens_used": result.tokens_used,
+            "executed_at": result.executed_at,
+            "error": result.error_message,
+        })
+
+    async def parse_and_classify_query(self, query: str) -> Dict[str, Any]:
+        """
+        Task Parser & Intent Classifier:
+        Uses AI Gateway to classify user intent and extract structured task attributes.
+        """
+        from services.ai_gateway.router import gateway
+        
+        prompt = (
+            f"Parse this request into a structured task:\n"
+            f"\"\"\"{query}\"\"\"\n\n"
+            f"Respond with JSON format only:\n"
+            f"{{\n"
+            f"  \"action\": \"the extracted command/action\",\n"
+            f"  \"target_employee\": \"one of: ceo_ai, manager_ai, research_ai, youtube_ai, script_ai, thumbnail_ai, seo_ai, marketing_ai, finance_ai, sales_ai, hr_ai, customer_support_ai\",\n"
+            f"  \"parameters\": {{}},\n"
+            f"  \"priority\": \"LOW | NORMAL | HIGH | CRITICAL\"\n"
+            f"}}"
+        )
+        
+        system = "You are the Task Parser and Intent Classifier for AIOS Manager AI. Extract structured attributes precisely."
+        
+        try:
+            req = LLMRequest(prompt=prompt, system_prompt=system, preferred_provider="mock")
+            resp = await gateway.route(req)
+            data = json.loads(resp.content)
+            # Default fallbacks
+            return {
+                "action": data.get("action", "generic_task"),
+                "target_employee": data.get("target_employee", "manager_ai"),
+                "parameters": data.get("parameters", {}),
+                "priority": data.get("priority", "NORMAL")
+            }
+        except Exception as e:
+            logger.error(f"Failed to parse and classify query: {e}")
+            return {
+                "action": query,
+                "target_employee": "manager_ai",
+                "parameters": {},
+                "priority": "NORMAL"
+            }
+
+    async def dispatch_task(self, target_employee: str, action: str, parameters: Dict[str, Any], priority: str = "NORMAL") -> ExecutionResult:
+        """
+        Workflow Dispatcher:
+        Instantiates task, registers delegation, and triggers agent execution.
+        """
+        from agents.roster import get_agent
+        
+        task = TaskInput(
+            task_id=f"task-{uuid.uuid4().hex[:8]}",
+            action=action,
+            parameters=parameters,
+            priority=priority,
+            requested_by="manager_ai"
+        )
+        
+        self.delegate(task, target_employee)
+        
+        try:
+            agent = get_agent(target_employee)
+            result = await agent.execute(task)
+            self.record_completion(result)
+            return result
+        except Exception as e:
+            logger.error(f"Dispatcher failed to execute agent {target_employee}: {e}")
+            fail_res = ExecutionResult(
+                task_id=task.task_id,
+                employee_id=target_employee,
+                employee_name=target_employee.replace("_", " ").upper(),
+                status="FAILED",
+                output_data={},
+                error_message=str(e)
+            )
+            self.record_completion(fail_res)
+            return fail_res
 
     def get_dashboard(self) -> Dict[str, Any]:
         """Return manager dashboard summary."""
@@ -138,6 +225,7 @@ class ManagerService:
             "pending_approvals": len(self.approvals.list_pending()),
             "total_delegations": len(self._delegation_log),
             "delegation_log": self._delegation_log[-5:],
+            "execution_log": self._execution_log[-10:],
             "generated_at": utc_now_iso(),
         }
 
