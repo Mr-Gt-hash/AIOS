@@ -3,6 +3,22 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.0.0-alpha] - 2026-07-30 — Sprint 1 Alpha Release
+
+### Added
+- Root `CONTRIBUTING.md` detailing Git Branching Strategy (main, develop, feature, release)
+- Root `.env.example` environment template configuration
+- Pluggable AI Gateway Endpoints `/chat`, `/completion`, `/models`, `/usage`, `/health`
+- Manager AI: Task Parser, Intent Classifier, and Workflow Dispatcher
+- Memory Service: SQLite-backed storage for session/conversation/project memory with keyword search and transient cleanups
+- Authentication Service: JWT generation, registration/login accounts database (pbkdf2_sha256 hashing), Role-Based Access Control, API key validation, and active session manager
+- Core n8n Workflows: AI Router (11), System Health Check (12), and Research Assistant (13) blueprints
+- Added new verification test suites `test_v2_auth.py`, `test_v2_memory.py`, and `test_v2_gateway.py`
+
+### Changed
+- Refactored `scripts/run_tests.py` to run unified suite of 56 test cases
+- Ignored compiled database `*.db` files in `.gitignore`
+
 ---
 
 ## [2.0.0] - 2026-07-29 — Modular Architecture Blueprint
