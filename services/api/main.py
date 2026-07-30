@@ -19,6 +19,10 @@ from services.manager.orchestrator import manager_service
 from services.ai_gateway.router import gateway
 from services.memory.service import memory_service
 from services.auth.auth_service import auth_service, User
+from integrations.google_workspace import google_client
+from integrations.github_automation import github_client
+from integrations.notion_sync import notion_client
+from integrations.aws_infrastructure import aws_client
 
 logger = get_logger("aios.api")
 
@@ -450,6 +454,44 @@ async def get_system_logs():
             "timestamp": utc_now_iso()
         })
     return {"logs": formatted_logs}
+
+
+# ── External Integrations Endpoints ───────────────────────────────
+
+@app.post("/api/v2/integrations/google/email", tags=["Integrations"])
+async def trigger_google_email(body: Dict[str, Any]):
+    to = body.get("to")
+    subject = body.get("subject", "Notification")
+    content = body.get("body", "")
+    if not to:
+        raise HTTPException(status_code=400, detail="Recipient 'to' is required.")
+    return google_client.send_email(to, subject, content)
+
+
+@app.post("/api/v2/integrations/github/issue", tags=["Integrations"])
+async def trigger_github_issue(body: Dict[str, Any]):
+    repo = body.get("repo")
+    title = body.get("title")
+    content = body.get("body", "")
+    if not repo or not title:
+        raise HTTPException(status_code=400, detail="repo and title are required.")
+    return github_client.create_issue(repo, title, content)
+
+
+@app.post("/api/v2/integrations/notion/sync", tags=["Integrations"])
+async def trigger_notion_sync(body: Dict[str, Any]):
+    page_id = body.get("page_id")
+    content = body.get("content", "")
+    if not page_id:
+        raise HTTPException(status_code=400, detail="page_id is required.")
+    return notion_client.sync_document_to_notion(page_id, content)
+
+
+@app.post("/api/v2/integrations/aws/backup", tags=["Integrations"])
+async def trigger_aws_backup(body: Dict[str, Any]):
+    filepath = body.get("filepath", "auth.db")
+    bucket = body.get("bucket", "aios-db-production-backups")
+    return aws_client.upload_backup_to_s3(filepath, bucket)
 
 
 # ── CEO Briefing Shortcut ─────────────────────────────────────────
