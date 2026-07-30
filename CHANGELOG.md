@@ -3,6 +3,24 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.1.0-beta] - 2026-07-30 — Sprint 2 Beta Release
+
+### Added
+- **AI Employee Framework**: Modular `BaseAgent` class with initialization/shutdown lifecycle hooks, capability registration schema, and diagnostic `check_health` pings.
+- **Roster & Registry**: Registry mapping supporting both fully modular sub-agent files and legacy wrappers to achieve complete backward compatibility.
+- **Production Specialized Agents**:
+  - `ResearchAgent`: Cybersecurity vulnerability scans, AWS updates tracker, and trend detection.
+  - `YouTubeAgent`: Video topic pitch ideas, SEO keyword research, and upload content calendar scheduler.
+  - `ScriptAgent`: Narrative long-form script structures, shorts scripts, hooks, and call-to-actions.
+  - `SEOAgent`: Optimized metadata titles, descriptions, and tags.
+  - `MarketingAgent`: Promotional LinkedIn and X posts, blog copy, and onboarding email campaigns.
+- **Manager AI Integration**: Capabilities-based task auto-routing, sequential execution response aggregator, and prioritized execution batch queuing.
+- **Unified API Endpoints**: Exposes `/health`, `/capabilities` under Agent routes, and `/batch`, `/aggregate` under Manager routes.
+- **Workflows Blueprints**: Added marketing campaign sequence (14) and daily cybersecurity scanner (15) JSON files.
+- **New Test Suites**: Validated with `test_v2_agents_framework.py`, `test_v2_specialized_agents.py`, and `test_v2_manager_routing.py` (64/64 total tests passing).
+
+---
+
 ## [2.0.0-alpha] - 2026-07-30 — Sprint 1 Alpha Release
 
 ### Added
