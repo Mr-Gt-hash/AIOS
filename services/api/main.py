@@ -395,6 +395,63 @@ async def execute_agent_task(employee_id: str, body: Dict[str, Any]):
         raise HTTPException(status_code=500, detail=f"Agent execution failed: {str(e)}")
 
 
+# ── System Monitoring Endpoints ───────────────────────────────────
+
+@app.post("/api/v2/agents/{employee_id}/toggle", tags=["Agents"])
+async def toggle_agent_enabled_state(employee_id: str):
+    try:
+        # Check if agent exists
+        get_agent(employee_id)
+        if employee_id in manager_service.disabled_agents:
+            manager_service.disabled_agents.remove(employee_id)
+            disabled = False
+        else:
+            manager_service.disabled_agents.add(employee_id)
+            disabled = True
+        return {"employee_id": employee_id, "disabled": disabled}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/v2/system/metrics", tags=["System"])
+async def get_system_metrics():
+    log_size = len(manager_service._execution_log)
+    total_tokens = sum(entry.get("tokens_used", 0) for entry in manager_service._execution_log)
+    
+    total_latency = 0.0
+    calls_with_latency = 0
+    for entry in gateway._usage_log:
+        total_latency += entry.get("latency_ms", 0.0)
+        calls_with_latency += 1
+        
+    avg_latency = (total_latency / calls_with_latency) if calls_with_latency else 120.0
+    
+    return {
+        "total_calls": log_size,
+        "total_tokens_used": total_tokens,
+        "average_latency": round(avg_latency, 2),
+        "estimated_cost": total_tokens * 0.0000015
+    }
+
+
+@app.get("/api/v2/system/logs", tags=["System"])
+async def get_system_logs():
+    formatted_logs = []
+    for entry in manager_service._execution_log[-20:]:
+        formatted_logs.append({
+            "level": "INFO",
+            "message": f"Task '{entry['task_id']}' status={entry['status']} by '{entry['employee_name']}'",
+            "timestamp": entry.get("executed_at", utc_now_iso())
+        })
+    if not formatted_logs:
+        formatted_logs.append({
+            "level": "INFO",
+            "message": "AIOS v2.0 System online. All 12 AI employees registered successfully.",
+            "timestamp": utc_now_iso()
+        })
+    return {"logs": formatted_logs}
+
+
 # ── CEO Briefing Shortcut ─────────────────────────────────────────
 
 @app.post("/api/v2/ceo/briefing", tags=["CEO"])

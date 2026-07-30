@@ -5,6 +5,21 @@
 :root {
   --background: #0B0F19;
   --foreground: #F9FAFB;
+  --card-bg: rgba(17, 24, 39, 0.75);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --text-muted: #9CA3AF;
+  --input-bg: #111827;
+  --btn-secondary: #1F2937;
+}
+
+:root.light {
+  --background: #F3F4F6;
+  --foreground: #111827;
+  --card-bg: rgba(255, 255, 255, 0.85);
+  --card-border: rgba(0, 0, 0, 0.08);
+  --text-muted: #4B5563;
+  --input-bg: #E5E7EB;
+  --btn-secondary: #D1D5DB;
 }
 
 body {
@@ -12,15 +27,17 @@ body {
   color: var(--foreground);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  transition: background-color 0.3s, color 0.3s;
 }
 
 /* Glassmorphism utility card */
 .glass-card {
-  background: rgba(17, 24, 39, 0.75);
+  background: var(--card-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+  transition: background 0.3s, border 0.3s;
 }
 
 .glass-card-hover {

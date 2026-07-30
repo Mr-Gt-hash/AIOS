@@ -110,6 +110,7 @@ class ManagerService:
         self.approvals = ApprovalManager()
         self._delegation_log: List[Dict[str, Any]] = []
         self._execution_log: List[Dict[str, Any]] = []
+        self.disabled_agents: set[str] = set()
         
         # Priority mapping score
         self.priority_weights = {
@@ -266,6 +267,9 @@ class ManagerService:
             }
 
     async def dispatch_task(self, target_employee: str, action: str, parameters: Dict[str, Any], priority: str = "NORMAL") -> ExecutionResult:
+        if target_employee in self.disabled_agents:
+            raise ValueError(f"Agent '{target_employee}' is currently disabled.")
+            
         from agents.roster import get_agent
         
         task = TaskInput(
