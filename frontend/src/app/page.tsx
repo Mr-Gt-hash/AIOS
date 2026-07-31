@@ -9,6 +9,7 @@ import { JarvisPanel } from "../components/JarvisPanel";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { VoiceSettings } from "../components/VoiceSettings";
 import { MobileCompanion } from "../components/MobileCompanion";
+import { ThreeDBackground } from "../components/ThreeDBackground";
 import { Layers, ShieldCheck, Users, Workflow, Terminal, Sun, Moon } from "lucide-react";
 
 export default function CommandCenter() {
@@ -32,7 +33,8 @@ export default function CommandCenter() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-8">
+    <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-8 relative">
+      <ThreeDBackground />
       {/* Header Banner */}
       <div className="glass-card rounded-3xl p-6 md:p-8 border border-gray-800 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
