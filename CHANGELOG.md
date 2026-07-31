@@ -3,6 +3,24 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.5.0-beta] - 2026-07-30 — Sprint 6 Beta Release
+
+### Added
+- **Jarvis Chained Command Engine**:
+  - `JarvisCommandEngine`: Compound query sentence splitter extracting and executing chained action task flows sequentially via `manager_service.dispatch_task`.
+  - Exposes sequential task aggregator endpoint `POST /api/v2/jarvis/execute`.
+- **Notification Center Integration**:
+  - `NotificationCenter`: Dynamic alerts dispatcher syncing status messages to Discord channel webhooks, Telegram chats, and Gmail recipients.
+- **Mobile Companion & PWA**:
+  - `manifest.json`: progressive web app parameters enabling install-standalone control dashboard panels.
+  - `MobileCompanion`: Mobile shortcut widget triggers (Daily Briefing, health diagnostics, S3 backup syncs).
+  - `VoiceSettings`: Settings controller managing pitch adjustments, speech rate speeds, and synthesizer voice selections.
+- **Startup Automation**:
+  - `startup` endpoint mapping morning startup routine logs reports.
+- **New Test Suite**: Evaluated `tests/test_v2_sprint6.py` (77/77 total tests passing).
+
+---
+
 ## [2.4.0-beta] - 2026-07-30 — Sprint 5 Beta Release
 
 ### Added

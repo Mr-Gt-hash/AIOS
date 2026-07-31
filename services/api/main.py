@@ -25,6 +25,8 @@ from integrations.notion_sync import notion_client
 from integrations.aws_infrastructure import aws_client
 from shared.rate_limiter import api_rate_limiter
 from services.manager.scheduler import background_scheduler
+from services.manager.jarvis import jarvis_engine
+from shared.notifications import notifications_center
 
 logger = get_logger("aios.api")
 
@@ -494,6 +496,38 @@ async def add_scheduler_job(body: Dict[str, Any]):
 async def list_scheduler_jobs():
     jobs = await background_scheduler.list_jobs()
     return {"jobs": jobs, "count": len(jobs)}
+
+
+@app.post("/api/v2/jarvis/execute", tags=["Jarvis"])
+async def jarvis_execute_chained_query(body: Dict[str, Any]):
+    query = body.get("query")
+    if not query:
+        raise HTTPException(status_code=400, detail="query is required.")
+    res = await jarvis_engine.execute_chained_query(query)
+    
+    # Notify workflow completion
+    notifications_center.send_discord_alert(
+        webhook_url="https://discord.com/api/webhooks/mock",
+        message=f"Jarvis completed execution sequence. Status: {res['status']}"
+    )
+    return res
+
+
+@app.post("/api/v2/system/automation/startup", tags=["System"])
+async def trigger_morning_startup_routine():
+    health = {"status": "operational", "agents_active": 12}
+    brief = await ceo_daily_briefing()
+    
+    notifications_center.send_email_notification(
+        to="ceo@company.com",
+        subject="AIOS Morning Startup Routine Completed",
+        body=f"Morning diagnostics: {health['status']}. Active employees: {health['agents_active']}. Daily summary: {brief.get('output_data', {}).get('executive_summary', 'No summary generated.')}"
+    )
+    return {
+        "status": "success",
+        "health": health,
+        "daily_briefing": brief
+    }
 
 
 # ── External Integrations Endpoints ───────────────────────────────

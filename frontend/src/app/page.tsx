@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { VoiceAssistant } from "../components/VoiceAssistant";
 import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeDashboard } from "../components/EmployeeDashboard";
 import { WorkflowDashboard } from "../components/WorkflowDashboard";
+import { JarvisPanel } from "../components/JarvisPanel";
 import { ConfirmationModal } from "../components/ConfirmationModal";
-import { Layers, ShieldCheck, Users, Workflow, Sun, Moon } from "lucide-react";
+import { VoiceSettings } from "../components/VoiceSettings";
+import { MobileCompanion } from "../components/MobileCompanion";
+import { Layers, ShieldCheck, Users, Workflow, Terminal, Sun, Moon } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"ceo" | "employees" | "workflows">("ceo");
+  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows">("jarvis");
   const [isLightMode, setIsLightMode] = useState(false);
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
     isOpen: false,
@@ -19,7 +22,6 @@ export default function CommandCenter() {
 
   const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  // Handle Theme Toggle
   const toggleTheme = () => {
     setIsLightMode(!isLightMode);
     document.documentElement.classList.toggle("light");
@@ -61,11 +63,27 @@ export default function CommandCenter() {
         <VoiceAssistant onRequestConfirmation={triggerConfirmation} />
       </section>
 
+      {/* Settings & Mobile widgets grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <VoiceSettings />
+        <MobileCompanion backendUrl={backendUrl} />
+      </div>
+
       {/* Dashboard Tab Navigation Bar */}
-      <div className="flex border-b border-gray-800/80 gap-6">
+      <div className="flex border-b border-gray-800/80 gap-6 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab("jarvis")}
+          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all flex-shrink-0 ${
+            activeTab === "jarvis"
+              ? "border-indigo-500 text-indigo-400"
+              : "border-transparent text-gray-400 hover:text-gray-200"
+          }`}
+        >
+          <Terminal className="w-4 h-4" /> Jarvis Console
+        </button>
         <button
           onClick={() => setActiveTab("ceo")}
-          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all flex-shrink-0 ${
             activeTab === "ceo"
               ? "border-indigo-500 text-indigo-400"
               : "border-transparent text-gray-400 hover:text-gray-200"
@@ -75,7 +93,7 @@ export default function CommandCenter() {
         </button>
         <button
           onClick={() => setActiveTab("employees")}
-          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all flex-shrink-0 ${
             activeTab === "employees"
               ? "border-indigo-500 text-indigo-400"
               : "border-transparent text-gray-400 hover:text-gray-200"
@@ -85,7 +103,7 @@ export default function CommandCenter() {
         </button>
         <button
           onClick={() => setActiveTab("workflows")}
-          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all ${
+          className={`pb-3 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2 border-b-2 transition-all flex-shrink-0 ${
             activeTab === "workflows"
               ? "border-indigo-500 text-indigo-400"
               : "border-transparent text-gray-400 hover:text-gray-200"
@@ -97,6 +115,7 @@ export default function CommandCenter() {
 
       {/* Conditional Rendering of Dashboard Views */}
       <div className="py-2">
+        {activeTab === "jarvis" && <JarvisPanel backendUrl={backendUrl} />}
         {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
         {activeTab === "employees" && <EmployeeDashboard backendUrl={backendUrl} />}
         {activeTab === "workflows" && <WorkflowDashboard backendUrl={backendUrl} />}
