@@ -5,12 +5,14 @@ Unified API Gateway exposing all micro-services + agents via RESTful endpoints.
 from __future__ import annotations
 
 import uuid
+import os
 from typing import Any, Dict, Optional, List
 
 from fastapi import FastAPI, HTTPException, Header, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.staticfiles import StaticFiles
 
 from shared.schemas import TaskInput, LLMRequest, MemoryEntry, MemoryQuery
 from shared.utils import get_logger, utc_now_iso
@@ -57,6 +59,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/templates", StaticFiles(directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../templates/bootstrap-portal")), name="templates")
 
 
 # ── Security Dependency Helper ────────────────────────────────────
