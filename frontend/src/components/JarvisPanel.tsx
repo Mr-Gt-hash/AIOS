@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Terminal, Send, Play, CheckCircle2, AlertCircle, RefreshCw, Cpu, Activity, ShieldCheck, Folder, Database } from "lucide-react";
 import axios from "axios";
+import { JarvisThreeDOrb } from "./JarvisThreeDOrb";
 
 interface JarvisPanelProps {
   backendUrl: string;
@@ -80,6 +81,11 @@ export const JarvisPanel: React.FC<JarvisPanelProps> = ({ backendUrl }) => {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
             </span>
+          </div>
+
+          {/* 3D Holographic AI Brain */}
+          <div className="flex justify-center py-4 border-b border-gray-800/40">
+            <JarvisThreeDOrb />
           </div>
 
           {/* Active project workspace profile */}
