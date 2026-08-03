@@ -1233,6 +1233,71 @@ async def verify_integration_api_key_presence(provider: str, claims: Dict[str, A
     return {"provider": provider, "has_key": key is not None}
 
 
+# ── SaaS Knowledge Base & RAG Endpoints ─────────────────────────────
+
+@app.post("/api/v2/knowledge/upload", tags=["Knowledge"])
+async def upload_knowledge_document(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    title = body.get("title")
+    content = body.get("content")
+    if not title or not content:
+        raise HTTPException(status_code=400, detail="title and content are required.")
+        
+    from services.memory.rag_service import rag_service
+    doc = rag_service.index_document(title, content)
+    return {"status": "success", "document": doc.dict()}
+
+
+@app.post("/api/v2/knowledge/scrape", tags=["Knowledge"])
+async def scrape_and_index_url_resource(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    url = body.get("url")
+    if not url:
+        raise HTTPException(status_code=400, detail="url is required.")
+        
+    from services.memory.rag_service import rag_service
+    doc = rag_service.scrape_and_index_url(url)
+    return {"status": "success", "document": doc.dict()}
+
+
+@app.post("/api/v2/knowledge/search", tags=["Knowledge"])
+async def semantic_search_query(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    query = body.get("query")
+    if not query:
+        raise HTTPException(status_code=400, detail="query is required.")
+        
+    from services.memory.rag_service import rag_service
+    matches = rag_service.semantic_search(query, top_k=body.get("top_k", 3))
+    return {"query": query, "matches": matches}
+
+
+@app.get("/api/v2/knowledge/documents", tags=["Knowledge"])
+async def list_knowledge_documents(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.memory.rag_service import rag_service
+    docs = rag_service.list_documents()
+    return {"documents": [d.dict() for d in docs]}
+
+
+@app.delete("/api/v2/knowledge/documents/{doc_id}", tags=["Knowledge"])
+async def delete_knowledge_document(doc_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.memory.rag_service import rag_service
+    success = rag_service.delete_document(doc_id)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
+    return {"status": "success", "message": "Document removed from index."}
+
+
+# ── AI Orchestrator Collaborative Planning Endpoints ───────────────
+
+@app.post("/api/v2/manager/plan", tags=["Orchestration"])
+async def orchestrate_multi_agent_collaboration(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    query = body.get("query")
+    if not query:
+        raise HTTPException(status_code=400, detail="query is required.")
+        
+    from services.manager.orchestrator import manager_service
+    res = await manager_service.plan_and_execute_collaborative_task(query)
+    return {"status": "success", "plan_data": res}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000, reload=True)
