@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Terminal, Send, Play, CheckCircle2, AlertCircle, RefreshCw, Cpu, Activity, ShieldCheck, Folder } from "lucide-react";
+import { Terminal, Send, Play, CheckCircle2, AlertCircle, RefreshCw, Cpu, Activity, ShieldCheck, Folder, Database } from "lucide-react";
 import axios from "axios";
 
 interface JarvisPanelProps {
