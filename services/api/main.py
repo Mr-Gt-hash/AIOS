@@ -21,6 +21,7 @@ from services.manager.orchestrator import manager_service
 from services.ai_gateway.router import gateway
 from services.memory.service import memory_service
 from services.auth.auth_service import auth_service, User
+from services.auth.saas_service import saas_service
 from integrations.google_workspace import google_client
 from integrations.github_automation import github_client
 from integrations.notion_sync import notion_client
@@ -588,12 +589,417 @@ async def ceo_daily_briefing(body: Optional[Dict[str, Any]] = None):
     return result.dict()
 
 
-# ── Legacy v1 compatibility ───────────────────────────────────────
+# ── SaaS Auth Extensions ──────────────────────────────────────────
 
-@app.get("/api/v1/health", tags=["Legacy"])
-async def health_v1():
-    """Backwards-compatible v1 health endpoint."""
-    return {"status": "operational", "version": "1.0.0 (legacy)"}
+@app.post("/api/v2/auth/forgot-password", tags=["Auth"])
+async def forgot_password(body: Dict[str, Any]):
+    email = body.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="email is required.")
+    
+    token = f"reset-{uuid.uuid4().hex[:8]}"
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET forgot_token = ? WHERE email = ?", (token, email))
+        conn.commit()
+    finally:
+        conn.close()
+        
+    return {
+        "status": "success",
+        "message": "Reset link successfully sent.",
+        "reset_token": token
+    }
+
+
+@app.post("/api/v2/auth/reset-password", tags=["Auth"])
+async def reset_password(body: Dict[str, Any]):
+    token = body.get("token")
+    password = body.get("password")
+    if not token or not password:
+        raise HTTPException(status_code=400, detail="token and password are required.")
+    
+    from services.auth.auth_service import pwd_context
+    hashed = pwd_context.hash(password)
+    
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT user_id FROM users WHERE forgot_token = ?", (token,))
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
+        
+        cursor.execute("UPDATE users SET hashed_password = ?, forgot_token = NULL WHERE forgot_token = ?", (hashed, token))
+        conn.commit()
+    finally:
+        conn.close()
+        
+    return {"status": "success", "message": "Password successfully reset."}
+
+
+@app.post("/api/v2/auth/verify-email", tags=["Auth"])
+async def verify_email(body: Dict[str, Any]):
+    user_id = body.get("user_id")
+    if not user_id:
+        raise HTTPException(status_code=400, detail="user_id is required.")
+        
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET is_verified = 1 WHERE user_id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+        
+    return {"status": "success", "message": "Email successfully verified."}
+
+
+@app.post("/api/v2/auth/oauth/{provider}", tags=["Auth"])
+async def oauth_login_mock(provider: str, body: Dict[str, Any]):
+    """Mock callback for Google or GitHub OAuth redirects."""
+    email = body.get("email")
+    username = body.get("username", email.split("@")[0] if email else f"oauth_{provider}")
+    if not email:
+        raise HTTPException(status_code=400, detail="email is required for OAuth login.")
+
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
+        row = cursor.fetchone()
+        if row:
+            user = User(
+                user_id=row["user_id"],
+                username=row["username"],
+                roles=json_loads(row["roles"]),
+                created_at=row["created_at"],
+                email=row["email"],
+                is_verified=bool(row["is_verified"]),
+                avatar_url=row["avatar_url"],
+                forgot_token=row["forgot_token"]
+            )
+        else:
+            # Register new OAuth user
+            user = auth_service.register_user(username, f"oauth_dummy_{uuid.uuid4().hex}", ["employee"], email)
+            # Verify immediately since it's verified by oauth provider
+            cursor.execute("UPDATE users SET is_verified = 1 WHERE user_id = ?", (user.user_id,))
+            conn.commit()
+            user.is_verified = True
+    finally:
+        conn.close()
+
+    token = auth_service.create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": user.dict()}
+
+
+# ── Workspace Endpoints ───────────────────────────────────────────
+
+@app.post("/api/v2/workspaces", tags=["Workspaces"])
+async def create_workspace(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    name = body.get("name")
+    wtype = body.get("type", "team")
+    owner_id = claims["sub"]
+    
+    if not name:
+        raise HTTPException(status_code=400, detail="Workspace name is required.")
+        
+    try:
+        wsp = saas_service.create_workspace(name, wtype, owner_id)
+        return {"status": "success", "workspace": wsp.dict()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v2/workspaces", tags=["Workspaces"])
+async def list_workspaces(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    ws = saas_service.list_workspaces(claims["sub"])
+    return {"workspaces": [w.dict() for w in ws]}
+
+
+@app.post("/api/v2/workspaces/{workspace_id}/invite", tags=["Workspaces"])
+async def generate_workspace_invite(workspace_id: str, body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    email = body.get("email")
+    role = body.get("role", "member")
+    
+    if not email:
+        raise HTTPException(status_code=400, detail="email is required.")
+        
+    # Check permissions (must be Owner/Admin in that workspace)
+    members = saas_service.get_workspace_members(workspace_id)
+    user_member = next((m for m in members if m.user_id == claims["sub"]), None)
+    if not user_member or user_member.role not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Only workspace Owners or Admins can invite members.")
+        
+    token = saas_service.generate_invite(workspace_id, email, role)
+    return {"status": "success", "token": token, "email": email}
+
+
+@app.post("/api/v2/workspaces/join", tags=["Workspaces"])
+async def join_workspace(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    token = body.get("token")
+    if not token:
+        raise HTTPException(status_code=400, detail="token is required.")
+        
+    workspace_id = saas_service.use_invite(token, claims["sub"])
+    if not workspace_id:
+        raise HTTPException(status_code=400, detail="Invalid or expired invitation token.")
+        
+    return {"status": "success", "workspace_id": workspace_id}
+
+
+@app.get("/api/v2/workspaces/{workspace_id}/members", tags=["Workspaces"])
+async def list_workspace_members(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    # Check membership first
+    members = saas_service.get_workspace_members(workspace_id)
+    is_member = any(m.user_id == claims["sub"] for m in members)
+    if not is_member:
+        raise HTTPException(status_code=403, detail="Access denied. You are not a member of this workspace.")
+        
+    return {"members": [m.dict() for m in members]}
+
+
+@app.delete("/api/v2/workspaces/{workspace_id}/members/{user_id}", tags=["Workspaces"])
+async def remove_workspace_member(workspace_id: str, user_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    members = saas_service.get_workspace_members(workspace_id)
+    caller = next((m for m in members if m.user_id == claims["sub"]), None)
+    if not caller:
+         raise HTTPException(status_code=403, detail="Access denied.")
+         
+    # Can remove self (leave), or must be Owner/Admin to remove someone else
+    if user_id != claims["sub"] and caller.role not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Only workspace Owners or Admins can remove members.")
+        
+    success = saas_service.remove_workspace_member(workspace_id, user_id)
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to remove member.")
+    return {"status": "success", "message": "Member successfully removed."}
+
+
+# ── Profile & Custom User Preferences ─────────────────────────────
+
+@app.get("/api/v2/profile", tags=["Profile"])
+async def get_profile(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE user_id = ?", (claims["sub"],))
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Profile not found.")
+            
+        credits_info = saas_service.get_user_credits(claims["sub"])
+        
+        return {
+            "user_id": row["user_id"],
+            "username": row["username"],
+            "email": row["email"],
+            "is_verified": bool(row["is_verified"]),
+            "avatar_url": row["avatar_url"],
+            "credits_remaining": credits_info["credits_remaining"],
+            "credits_total": credits_info["credits_total"],
+            "created_at": row["created_at"]
+        }
+    finally:
+        conn.close()
+
+
+@app.put("/api/v2/profile", tags=["Profile"])
+async def update_profile(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    email = body.get("email")
+    avatar_url = body.get("avatar_url")
+    
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        cursor = conn.cursor()
+        if email:
+            cursor.execute("UPDATE users SET email = ? WHERE user_id = ?", (email, claims["sub"]))
+        if avatar_url:
+            cursor.execute("UPDATE users SET avatar_url = ? WHERE user_id = ?", (avatar_url, claims["sub"]))
+        conn.commit()
+    finally:
+        conn.close()
+        
+    return {"status": "success", "message": "Profile updated successfully."}
+
+
+@app.get("/api/v2/profile/apikeys", tags=["Profile"])
+async def list_user_apikeys(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    conn = sqlite3.connect(auth_service.db_path)
+    keys = []
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT key_id, description, expires_at, created_at FROM api_keys WHERE owner_id = ?", (claims["sub"],))
+        rows = cursor.fetchall()
+        for r in rows:
+            keys.append({
+                "key_id": r["key_id"],
+                "description": r["description"],
+                "expires_at": r["expires_at"],
+                "created_at": r["created_at"]
+            })
+    finally:
+        conn.close()
+    return {"api_keys": keys}
+
+
+@app.post("/api/v2/profile/apikeys", tags=["Profile"])
+async def create_profile_apikey(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    description = body.get("description", "User API Key")
+    try:
+        raw_key = auth_service.generate_api_key(claims["sub"], description)
+        return {"status": "success", "api_key": raw_key, "description": description}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/v2/profile/apikeys/{key_id}", tags=["Profile"])
+async def revoke_profile_apikey(key_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    conn = sqlite3.connect(auth_service.db_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM api_keys WHERE key_id = ? AND owner_id = ?", (key_id, claims["sub"]))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "success", "message": "API key successfully revoked."}
+
+
+# ── SaaS Billing & Subscription ───────────────────────────────────
+
+@app.get("/api/v2/billing/subscription", tags=["Billing"])
+async def get_user_subscription_status(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    ws = saas_service.list_workspaces(claims["sub"])
+    if not ws:
+        # Auto-create personal workspace if none
+        personal_wsp = saas_service.create_workspace(f"{claims['username']}'s Workspace", "personal", claims["sub"])
+        wsp_id = personal_wsp.workspace_id
+    else:
+        wsp_id = ws[0].workspace_id
+        
+    sub = saas_service.get_subscription(wsp_id)
+    credits_info = saas_service.get_user_credits(claims["sub"])
+    
+    return {
+        "workspace_id": wsp_id,
+        "plan": sub.plan if sub else "free",
+        "status": sub.status if sub else "active",
+        "expires_at": sub.expires_at if sub else None,
+        "credits_remaining": credits_info["credits_remaining"],
+        "credits_total": credits_info["credits_total"]
+    }
+
+
+@app.post("/api/v2/billing/checkout", tags=["Billing"])
+async def create_billing_checkout_session(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    plan = body.get("plan", "pro")
+    billing_cycle = body.get("billing_cycle", "monthly")
+    workspace_id = body.get("workspace_id")
+    
+    if not workspace_id:
+        raise HTTPException(status_code=400, detail="workspace_id is required.")
+        
+    # Return mock redirect checkout URL
+    checkout_id = f"stripe_sess_{uuid.uuid4().hex[:12]}"
+    mock_checkout_url = f"http://localhost:8000/api/v2/billing/checkout/mock-confirm?session_id={checkout_id}&plan={plan}&cycle={billing_cycle}&workspace_id={workspace_id}&user_id={claims['sub']}"
+    
+    return {"status": "success", "checkout_url": mock_checkout_url}
+
+
+@app.get("/api/v2/billing/checkout/mock-confirm", tags=["Billing"])
+async def mock_confirm_checkout(session_id: str, plan: str, cycle: str, workspace_id: str, user_id: str):
+    """Simulates Stripe/Razorpay callback after successful payment."""
+    # 1. Update subscription in db
+    saas_service.update_subscription(workspace_id, plan, cycle)
+    
+    # 2. Add credits (1000 for pro, 5000 for enterprise)
+    credit_grant = 1000.0 if plan == "pro" else 5000.0
+    saas_service.add_user_credits(user_id, credit_grant)
+    
+    # 3. Log transaction
+    amount = 29.0 if plan == "pro" else 199.0
+    if cycle == "yearly":
+        amount *= 10.0 # discount
+    saas_service.log_transaction(user_id, amount, "USD", "success")
+    
+    return JSONResponse(content={
+        "status": "success",
+        "message": f"Checkout session {session_id} validated. Workspace subscription upgraded to {plan}."
+    })
+
+
+@app.post("/api/v2/billing/webhook", tags=["Billing"])
+async def mock_billing_webhook(body: Dict[str, Any]):
+    """Simulate a raw webhook dispatch from payment processor."""
+    event = body.get("event")
+    data = body.get("data", {})
+    if event == "checkout.session.completed":
+        user_id = data.get("user_id")
+        workspace_id = data.get("workspace_id")
+        plan = data.get("plan", "pro")
+        cycle = data.get("cycle", "monthly")
+        
+        saas_service.update_subscription(workspace_id, plan, cycle)
+        credit_grant = 1000.0 if plan == "pro" else 5000.0
+        saas_service.add_user_credits(user_id, credit_grant)
+        
+        amount = data.get("amount", 29.0)
+        saas_service.log_transaction(user_id, amount, "USD", "success")
+        
+    return {"status": "received"}
+
+
+@app.get("/api/v2/billing/transactions", tags=["Billing"])
+async def list_user_billing_transactions(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    txs = saas_service.list_transactions(claims["sub"])
+    return {"transactions": [t.dict() for t in txs]}
+
+
+# ── SaaS Dashboards & Admin Panels ────────────────────────────────
+
+@app.get("/api/v2/user/dashboard", tags=["Dashboard"])
+async def get_user_dashboard_home(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    credits_info = saas_service.get_user_credits(claims["sub"])
+    ws = saas_service.list_workspaces(claims["sub"])
+    
+    # Mock some recent activity logs
+    recent_activity = [
+        {"action": "Auth Login", "timestamp": utc_now_iso(), "details": "Web session initiated from loopback browser"},
+        {"action": "Task Executed", "timestamp": utc_now_iso(), "details": "Jarvis parsed compound check query"}
+    ]
+    
+    # Mock credit consumption graph data
+    usage_graph = [
+        {"day": "Mon", "credits_used": 1.2},
+        {"day": "Tue", "credits_used": 3.4},
+        {"day": "Wed", "credits_used": 0.8},
+        {"day": "Thu", "credits_used": 4.1},
+        {"day": "Fri", "credits_used": 2.2}
+    ]
+    
+    return {
+        "credits_remaining": credits_info["credits_remaining"],
+        "credits_total": credits_info["credits_total"],
+        "active_workspaces_count": len(ws),
+        "recent_activity": recent_activity,
+        "usage_graph": usage_graph
+    }
+
+
+@app.get("/api/v2/admin/users", tags=["Admin"])
+async def get_admin_users_list(claims: Dict[str, Any] = Depends(check_rbac_roles(["admin"]))):
+    users = saas_service.get_all_users_list()
+    return {"users": users}
+
+
+@app.get("/api/v2/admin/stats", tags=["Admin"])
+async def get_admin_dashboard_stats(claims: Dict[str, Any] = Depends(check_rbac_roles(["admin"]))):
+    stats = saas_service.get_admin_metrics()
+    return {"stats": stats}
 
 
 if __name__ == "__main__":

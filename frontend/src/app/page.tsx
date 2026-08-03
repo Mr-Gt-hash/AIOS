@@ -6,6 +6,7 @@ import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeDashboard } from "../components/EmployeeDashboard";
 import { WorkflowDashboard } from "../components/WorkflowDashboard";
 import { JarvisPanel } from "../components/JarvisPanel";
+import { SaaSDashboard } from "../components/SaaSDashboard";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { VoiceSettings } from "../components/VoiceSettings";
 import { MobileCompanion } from "../components/MobileCompanion";
@@ -13,7 +14,7 @@ import { ThreeDBackground } from "../components/ThreeDBackground";
 import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows">("jarvis");
+  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas">("jarvis");
   const [isLightMode, setIsLightMode] = useState(false);
   const [timeStr, setTimeStr] = useState("");
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
@@ -159,6 +160,16 @@ export default function CommandCenter() {
               >
                 <Workflow className="w-3.5 h-3.5" /> n8n Workflows
               </button>
+              <button
+                onClick={() => setActiveTab("saas")}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
+                  activeTab === "saas"
+                    ? "bg-indigo-600/15 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/5"
+                    : "border-transparent text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" /> SaaS Portal
+              </button>
             </div>
             
             <div className="text-[10px] font-mono text-indigo-400/60 font-bold px-3 py-1 bg-indigo-500/5 border border-indigo-500/10 rounded-lg">
@@ -172,6 +183,7 @@ export default function CommandCenter() {
             {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
             {activeTab === "employees" && <EmployeeDashboard backendUrl={backendUrl} />}
             {activeTab === "workflows" && <WorkflowDashboard backendUrl={backendUrl} />}
+            {activeTab === "saas" && <SaaSDashboard backendUrl={backendUrl} />}
           </div>
         </div>
       </main>
