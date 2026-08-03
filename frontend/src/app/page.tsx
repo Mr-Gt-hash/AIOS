@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { VoiceAssistant } from "../components/VoiceAssistant";
 import { CEODashboard } from "../components/CEODashboard";
-import { EmployeeDashboard } from "../components/EmployeeDashboard";
+import { EmployeeManager } from "../components/EmployeeManager";
 import { WorkflowDashboard } from "../components/WorkflowDashboard";
 import { JarvisPanel } from "../components/JarvisPanel";
 import { SaaSDashboard } from "../components/SaaSDashboard";
@@ -181,7 +181,7 @@ export default function CommandCenter() {
           <div className="py-2">
             {activeTab === "jarvis" && <JarvisPanel backendUrl={backendUrl} />}
             {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
-            {activeTab === "employees" && <EmployeeDashboard backendUrl={backendUrl} />}
+            {activeTab === "employees" && <EmployeeManager backendUrl={backendUrl} />}
             {activeTab === "workflows" && <WorkflowDashboard backendUrl={backendUrl} />}
             {activeTab === "saas" && <SaaSDashboard backendUrl={backendUrl} />}
           </div>

@@ -1003,6 +1003,155 @@ async def get_admin_dashboard_stats(claims: Dict[str, Any] = Depends(check_rbac_
     return {"stats": stats}
 
 
+# ── SaaS AI Employee Management Endpoints ─────────────────────────
+
+@app.get("/api/v2/employees", tags=["Employees"])
+async def list_ai_employees(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from agents.registry import list_registry_agents
+    base_profiles = list_registry_agents()
+    
+    # Load dynamic employees
+    from services.manager.employee_service import employee_service
+    custom_profiles = employee_service.list_employees(workspace_id)
+    
+    return {
+        "base_employees": base_profiles,
+        "custom_employees": [c.dict() for c in custom_profiles]
+    }
+
+
+@app.post("/api/v2/employees", tags=["Employees"])
+async def create_ai_employee(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    name = body.get("name")
+    department = body.get("department", "Core")
+    specialization = body.get("specialization", "")
+    system_prompt = body.get("system_prompt", "You are a custom AI employee.")
+    workspace_id = body.get("workspace_id")
+    tools = body.get("tools", [])
+    knowledge_base = body.get("knowledge_base", "")
+    kpis = body.get("kpi_targets", {})
+    
+    if not name or not workspace_id:
+        raise HTTPException(status_code=400, detail="name and workspace_id are required.")
+        
+    from services.manager.employee_service import employee_service
+    profile = employee_service.create_employee(
+        name=name,
+        department=department,
+        specialization=specialization,
+        system_prompt=system_prompt,
+        workspace_id=workspace_id,
+        tools=tools,
+        knowledge_base=knowledge_base,
+        kpi_targets=kpis
+    )
+    return {"status": "success", "employee": profile.dict()}
+
+
+@app.put("/api/v2/employees/{employee_id}", tags=["Employees"])
+async def update_ai_employee(employee_id: str, body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.employee_service import employee_service
+    profile = employee_service.update_employee(
+        employee_id=employee_id,
+        name=body.get("name"),
+        department=body.get("department"),
+        specialization=body.get("specialization"),
+        system_prompt=body.get("system_prompt"),
+        tools=body.get("tools"),
+        knowledge_base=body.get("knowledge_base"),
+        kpi_targets=body.get("kpi_targets")
+    )
+    if not profile:
+        raise HTTPException(status_code=404, detail=f"Custom employee '{employee_id}' not found.")
+        
+    return {"status": "success", "employee": profile.dict()}
+
+
+@app.delete("/api/v2/employees/{employee_id}", tags=["Employees"])
+async def delete_ai_employee(employee_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.employee_service import employee_service
+    success = employee_service.delete_employee(employee_id)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Custom employee '{employee_id}' not found.")
+    return {"status": "success", "message": "Employee configuration successfully deleted."}
+
+
+@app.get("/api/v2/employees/marketplace", tags=["Employees"])
+async def list_marketplace_templates(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    # Standard Core AI Employee templates catalog
+    templates = [
+        {
+            "template_id": "tpl-content-writer",
+            "name": "Professional Content Writer",
+            "department": "Content",
+            "specialization": "Blog synthesis, newsletters drafting, SEO alignment",
+            "system_prompt": "You are Content Writer AI. Focus on clear readability scores, target keywords, and engaging headlines.",
+            "tools": ["search", "notion"],
+            "kpi_targets": {"content_readability": 90.0}
+        },
+        {
+            "template_id": "tpl-email-assistant",
+            "name": "Professional Email Assistant",
+            "department": "Operations",
+            "specialization": "Triage campaigns, professional outbox drafts",
+            "system_prompt": "You are Email Assistant AI. Format reply templates with professional, concise, and structured tone.",
+            "tools": ["email"],
+            "kpi_targets": {"draft_accuracy": 90.0}
+        },
+        {
+            "template_id": "tpl-customer-support",
+            "name": "Customer Support Agent",
+            "department": "Customer Success",
+            "specialization": "Ticket troubleshooting, ticket resolutions",
+            "system_prompt": "You are Customer Support AI. Focus on step-by-step diagnostic lists and empathetic greetings.",
+            "tools": ["search", "notion"],
+            "kpi_targets": {"satisfaction_score": 92.0}
+        },
+        {
+            "template_id": "tpl-seo-specialist",
+            "name": "SEO Optimization Expert",
+            "department": "Marketing",
+            "specialization": "Keyword density tracking, header optimizations",
+            "system_prompt": "You are SEO AI. Analyze keyword maps and suggest optimizations for titles and descriptions.",
+            "tools": ["search"],
+            "kpi_targets": {"seo_score": 88.0}
+        }
+    ]
+    return {"templates": templates}
+
+
+@app.get("/api/v2/employees/{employee_id}/memory", tags=["Employees"])
+async def get_employee_memories(employee_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.employee_service import employee_service
+    mems = employee_service.list_memory(employee_id)
+    return {"memories": [m.dict() for m in mems]}
+
+
+@app.post("/api/v2/employees/{employee_id}/memory", tags=["Employees"])
+async def add_employee_memory_fact(employee_id: str, body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    content = body.get("content")
+    if not content:
+        raise HTTPException(status_code=400, detail="content is required.")
+        
+    from services.manager.employee_service import employee_service
+    entry = employee_service.add_memory(employee_id, content)
+    return {"status": "success", "memory": entry.dict()}
+
+
+@app.get("/api/v2/employees/{employee_id}/history", tags=["Employees"])
+async def get_employee_runs_history(employee_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.employee_service import employee_service
+    logs = employee_service.get_conversation_history(employee_id, limit=10)
+    return {"history": [l.dict() for l in logs]}
+
+
+@app.get("/api/v2/employees/analytics", tags=["Employees"])
+async def get_workspace_employees_analytics(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.employee_service import employee_service
+    data = employee_service.get_usage_analytics(workspace_id)
+    return {"analytics": data}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000, reload=True)
