@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 import os
+import sqlite3
 from typing import Any, Dict, Optional, List
 
 from fastapi import FastAPI, HTTPException, Header, Depends, status
