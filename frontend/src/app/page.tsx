@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { VoiceAssistant } from "../components/VoiceAssistant";
 import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeManager } from "../components/EmployeeManager";
-import { WorkflowDashboard } from "../components/WorkflowDashboard";
+import { WorkflowDashboardV2 } from "../components/WorkflowDashboardV2";
 import { JarvisPanel } from "../components/JarvisPanel";
 import { SaaSDashboard } from "../components/SaaSDashboard";
 import { ConfirmationModal } from "../components/ConfirmationModal";
@@ -182,7 +182,7 @@ export default function CommandCenter() {
             {activeTab === "jarvis" && <JarvisPanel backendUrl={backendUrl} />}
             {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
             {activeTab === "employees" && <EmployeeManager backendUrl={backendUrl} />}
-            {activeTab === "workflows" && <WorkflowDashboard backendUrl={backendUrl} />}
+            {activeTab === "workflows" && <WorkflowDashboardV2 backendUrl={backendUrl} />}
             {activeTab === "saas" && <SaaSDashboard backendUrl={backendUrl} />}
           </div>
         </div>

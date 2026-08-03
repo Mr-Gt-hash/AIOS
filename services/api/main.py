@@ -1152,6 +1152,87 @@ async def get_workspace_employees_analytics(workspace_id: str, claims: Dict[str,
     return {"analytics": data}
 
 
+# ── SaaS Workflow Engine Endpoints ────────────────────────────────
+
+@app.get("/api/v2/workflows", tags=["Workflows"])
+async def list_workspace_workflows(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    wfs = workflow_engine.list_workflows(workspace_id)
+    return {"workflows": [w.dict() for w in wfs]}
+
+
+@app.post("/api/v2/workflows", tags=["Workflows"])
+async def create_workflow_blueprint(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    name = body.get("name")
+    workspace_id = body.get("workspace_id")
+    nodes = body.get("nodes", [])
+    edges = body.get("edges", [])
+    
+    if not name or not workspace_id:
+        raise HTTPException(status_code=400, detail="name and workspace_id are required.")
+        
+    from services.manager.workflow_engine import workflow_engine
+    wf = workflow_engine.create_workflow(name, workspace_id, nodes, edges)
+    return {"status": "success", "workflow": wf.dict()}
+
+
+@app.put("/api/v2/workflows/{workflow_id}", tags=["Workflows"])
+async def update_workflow_blueprint(workflow_id: str, body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    wf = workflow_engine.update_workflow(
+        workflow_id=workflow_id,
+        name=body.get("name"),
+        nodes=body.get("nodes"),
+        edges=body.get("edges")
+    )
+    if not wf:
+        raise HTTPException(status_code=404, detail=f"Workflow '{workflow_id}' not found.")
+    return {"status": "success", "workflow": wf.dict()}
+
+
+@app.delete("/api/v2/workflows/{workflow_id}", tags=["Workflows"])
+async def delete_workflow_blueprint(workflow_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    success = workflow_engine.delete_workflow(workflow_id)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Workflow '{workflow_id}' not found.")
+    return {"status": "success", "message": "Workflow blueprint successfully deleted."}
+
+
+@app.post("/api/v2/workflows/{workflow_id}/execute", tags=["Workflows"])
+async def trigger_workflow_run(workflow_id: str, body: Optional[Dict[str, Any]] = None, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    payload = body or {}
+    run = await workflow_engine.execute_workflow(workflow_id, payload)
+    return {"status": "success", "run": run.dict()}
+
+
+@app.get("/api/v2/workflows/{workflow_id}/runs", tags=["Workflows"])
+async def list_workflow_run_histories(workflow_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    runs = workflow_engine.list_runs(workflow_id)
+    return {"runs": [r.dict() for r in runs]}
+
+
+@app.post("/api/v2/workflows/keys", tags=["Workflows"])
+async def store_integration_api_key(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    provider = body.get("provider")
+    value = body.get("value")
+    if not provider or not value:
+        raise HTTPException(status_code=400, detail="provider and value are required.")
+        
+    from services.manager.workflow_engine import workflow_engine
+    workflow_engine.store_api_key(claims["sub"], provider, value)
+    return {"status": "success", "message": f"API key for {provider} successfully encrypted and saved."}
+
+
+@app.get("/api/v2/workflows/keys/{provider}", tags=["Workflows"])
+async def verify_integration_api_key_presence(provider: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.workflow_engine import workflow_engine
+    key = workflow_engine.get_api_key(claims["sub"], provider)
+    return {"provider": provider, "has_key": key is not None}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000, reload=True)
