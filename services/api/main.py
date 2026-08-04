@@ -1298,6 +1298,83 @@ async def orchestrate_multi_agent_collaboration(body: Dict[str, Any], claims: Di
     return {"status": "success", "plan_data": res}
 
 
+# ── SaaS YouTube Automation Endpoints ───────────────────────────────
+
+@app.get("/api/v2/youtube/channels", tags=["YouTube"])
+async def list_connected_youtube_channels(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.youtube_service import youtube_service
+    chans = youtube_service.list_channels(workspace_id)
+    return {"channels": [c.dict() for c in chans]}
+
+
+@app.post("/api/v2/youtube/channels", tags=["YouTube"])
+async def connect_youtube_channel_oauth(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    workspace_id = body.get("workspace_id")
+    title = body.get("title")
+    if not workspace_id or not title:
+        raise HTTPException(status_code=400, detail="workspace_id and title are required.")
+        
+    from services.manager.youtube_service import youtube_service
+    chan = youtube_service.connect_channel(workspace_id, title)
+    return {"status": "success", "channel": chan.dict()}
+
+
+@app.get("/api/v2/youtube/videos", tags=["YouTube"])
+async def list_youtube_video_projects(channel_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.youtube_service import youtube_service
+    vids = youtube_service.list_video_projects(channel_id)
+    return {"videos": [v.dict() for v in vids]}
+
+
+@app.post("/api/v2/youtube/videos", tags=["YouTube"])
+async def create_youtube_video_project(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    channel_id = body.get("channel_id")
+    title = body.get("title")
+    idea = body.get("idea", "")
+    if not channel_id or not title:
+        raise HTTPException(status_code=400, detail="channel_id and title are required.")
+        
+    from services.manager.youtube_service import youtube_service
+    vid = youtube_service.create_video_project(channel_id, title, idea)
+    return {"status": "success", "video": vid.dict()}
+
+
+@app.post("/api/v2/youtube/videos/{video_id}/generate", tags=["YouTube"])
+async def generate_youtube_studio_assets(video_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.youtube_service import youtube_service
+    vid = await youtube_service.generate_video_assets(video_id)
+    if not vid:
+        raise HTTPException(status_code=404, detail=f"Video project '{video_id}' not found.")
+    return {"status": "success", "video": vid.dict()}
+
+
+@app.post("/api/v2/youtube/videos/{video_id}/schedule", tags=["YouTube"])
+async def schedule_youtube_video_upload(video_id: str, body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    scheduled_time = body.get("scheduled_time")
+    if not scheduled_time:
+        raise HTTPException(status_code=400, detail="scheduled_time is required.")
+        
+    from services.manager.youtube_service import youtube_service
+    vid = youtube_service.schedule_video_upload(video_id, scheduled_time)
+    if not vid:
+        raise HTTPException(status_code=404, detail=f"Video project '{video_id}' not found.")
+    return {"status": "success", "video": vid.dict()}
+
+
+@app.get("/api/v2/youtube/analytics", tags=["YouTube"])
+async def get_youtube_channel_analytics(channel_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.youtube_service import youtube_service
+    data = youtube_service.get_analytics_summary(channel_id)
+    return {"analytics": data}
+
+
+@app.post("/api/v2/youtube/publish-cron", tags=["YouTube"])
+async def trigger_youtube_publishing_cron(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.manager.youtube_service import youtube_service
+    count = youtube_service.publish_scheduled_videos()
+    return {"status": "success", "published_count": count}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000, reload=True)

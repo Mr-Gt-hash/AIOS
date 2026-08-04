@@ -8,6 +8,7 @@ import { WorkflowDashboardV2 } from "../components/WorkflowDashboardV2";
 import { JarvisPanel } from "../components/JarvisPanel";
 import { SaaSDashboard } from "../components/SaaSDashboard";
 import { KnowledgeBase } from "../components/KnowledgeBase";
+import { YouTubeDashboard } from "../components/YouTubeDashboard";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { VoiceSettings } from "../components/VoiceSettings";
 import { MobileCompanion } from "../components/MobileCompanion";
@@ -181,6 +182,16 @@ export default function CommandCenter() {
               >
                 <Database className="w-3.5 h-3.5" /> Knowledge Base
               </button>
+              <button
+                onClick={() => setActiveTab("youtube")}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
+                  activeTab === "youtube"
+                    ? "bg-indigo-600/15 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/5"
+                    : "border-transparent text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                <Tv className="w-3.5 h-3.5" /> YouTube Studio
+              </button>
             </div>
             
             <div className="text-[10px] font-mono text-indigo-400/60 font-bold px-3 py-1 bg-indigo-500/5 border border-indigo-500/10 rounded-lg">
@@ -196,6 +207,7 @@ export default function CommandCenter() {
             {activeTab === "workflows" && <WorkflowDashboardV2 backendUrl={backendUrl} />}
             {activeTab === "saas" && <SaaSDashboard backendUrl={backendUrl} />}
             {activeTab === "knowledge" && <KnowledgeBase backendUrl={backendUrl} />}
+            {activeTab === "youtube" && <YouTubeDashboard backendUrl={backendUrl} />}
           </div>
         </div>
       </main>
