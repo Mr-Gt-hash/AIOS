@@ -132,8 +132,12 @@ async def register(body: Dict[str, Any]):
         raise HTTPException(status_code=400, detail="Username and password are required.")
     try:
         user = auth_service.register_user(username, password, roles)
+        from services.auth.audit_service import audit_service
+        audit_service.log_event(action="USER_REGISTER", user_id=user.username, status="SUCCESS")
         return {"status": "success", "user": user.dict()}
     except ValueError as e:
+        from services.auth.audit_service import audit_service
+        audit_service.log_event(action="USER_REGISTER_FAILED", user_id=username, status="FAILED")
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -146,10 +150,13 @@ async def login(body: Dict[str, Any]):
         raise HTTPException(status_code=400, detail="Username and password are required.")
         
     user = auth_service.authenticate_user(username, password)
+    from services.auth.audit_service import audit_service
     if not user:
+        audit_service.log_event(action="USER_LOGIN_FAILED", user_id=username, status="FAILED")
         raise HTTPException(status_code=401, detail="Invalid username or password.")
         
     token = auth_service.create_access_token(user)
+    audit_service.log_event(action="USER_LOGIN", user_id=user.username, status="SUCCESS")
     return {"access_token": token, "token_type": "bearer", "user": user.dict()}
 
 
@@ -1316,6 +1323,14 @@ async def connect_youtube_channel_oauth(body: Dict[str, Any], claims: Dict[str, 
         
     from services.manager.youtube_service import youtube_service
     chan = youtube_service.connect_channel(workspace_id, title)
+    
+    # Audit log entry
+    from services.auth.audit_service import audit_service
+    audit_service.log_event(
+        action=f"CHANNEL_CONNECTED_{title.upper().replace(' ', '_')}",
+        user_id=claims.get("sub"),
+        status="SUCCESS"
+    )
     return {"status": "success", "channel": chan.dict()}
 
 
@@ -1373,6 +1388,91 @@ async def trigger_youtube_publishing_cron(claims: Dict[str, Any] = Depends(get_a
     from services.manager.youtube_service import youtube_service
     count = youtube_service.publish_scheduled_videos()
     return {"status": "success", "published_count": count}
+
+
+# ── Enterprise Admin & Launch Endpoints ─────────────────────────────
+
+@app.get("/api/v2/admin/audit-logs", tags=["Admin"])
+async def list_security_audit_logs(limit: int = 50, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.auth.audit_service import audit_service
+    logs = audit_service.list_logs(limit)
+    return {"audit_logs": [log.dict() for log in logs]}
+
+
+@app.get("/api/v2/admin/sso", tags=["Admin"])
+async def get_sso_workspace_config(workspace_id: str, claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    from services.auth.audit_service import audit_service
+    config = audit_service.get_sso_config(workspace_id)
+    return {"sso_config": config.dict() if config else None}
+
+
+@app.post("/api/v2/admin/sso", tags=["Admin"])
+async def configure_sso_workspace(body: Dict[str, Any], claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    workspace_id = body.get("workspace_id")
+    provider_name = body.get("provider_name")
+    client_id = body.get("client_id")
+    client_secret = body.get("client_secret")
+    tenant_id = body.get("tenant_id")
+    metadata_url = body.get("metadata_url")
+    if not workspace_id or not provider_name or not client_id or not client_secret:
+        raise HTTPException(status_code=400, detail="workspace_id, provider_name, client_id, and client_secret are required.")
+        
+    from services.auth.audit_service import audit_service
+    config = audit_service.save_sso_config(
+        workspace_id=workspace_id,
+        provider_name=provider_name,
+        client_id=client_id,
+        client_secret=client_secret,
+        tenant_id=tenant_id,
+        metadata_url=metadata_url
+    )
+    audit_service.log_event(
+        action=f"SSO_CONFIGURED_{provider_name.upper()}",
+        user_id=claims.get("sub"),
+        status="SUCCESS"
+    )
+    return {"status": "success", "sso_config": config.dict()}
+
+
+@app.get("/api/v2/admin/sla", tags=["Admin"])
+async def get_sla_monitoring_metrics(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    # Mock SLA analytics telemetry
+    import random
+    return {
+        "sla_metrics": {
+            "uptime_percentage": 99.98,
+            "availability_status": "EXCELLENT",
+            "active_container_nodes": 4,
+            "avg_response_time_ms": round(random.uniform(42.5, 95.0), 1),
+            "error_rate_percentage": 0.02,
+            "system_load_cpu": round(random.uniform(5.0, 22.0), 1),
+            "system_load_mem_mb": random.randint(310, 480)
+        }
+    }
+
+
+@app.post("/api/v2/admin/backup", tags=["Admin"])
+async def trigger_manual_db_backup(claims: Dict[str, Any] = Depends(get_authenticated_user)):
+    import time
+    from services.auth.audit_service import audit_service
+    backup_file = f"data/backups/aios_backup_{int(time.time())}.tar.gz"
+    
+    success = audit_service.create_database_backup(backup_file)
+    if not success:
+        audit_service.log_event(
+            action="DB_BACKUP_FAILED",
+            user_id=claims.get("sub"),
+            status="FAILED"
+        )
+        raise HTTPException(status_code=500, detail="Backup zip compression failed.")
+        
+    # Log success
+    audit_service.log_event(
+        action="DB_BACKUP_COMPLETED",
+        user_id=claims.get("sub"),
+        status="SUCCESS"
+    )
+    return {"status": "success", "backup_filepath": backup_file, "message": "Simulated backup tarball uploaded onto S3 production bucket."}
 
 
 if __name__ == "__main__":

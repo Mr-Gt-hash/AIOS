@@ -9,6 +9,7 @@ import { JarvisPanel } from "../components/JarvisPanel";
 import { SaaSDashboard } from "../components/SaaSDashboard";
 import { KnowledgeBase } from "../components/KnowledgeBase";
 import { YouTubeDashboard } from "../components/YouTubeDashboard";
+import { LaunchCenter } from "../components/LaunchCenter";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { VoiceSettings } from "../components/VoiceSettings";
 import { MobileCompanion } from "../components/MobileCompanion";
@@ -16,7 +17,7 @@ import { ThreeDBackground } from "../components/ThreeDBackground";
 import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon, Database, Tv } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube">("jarvis");
+  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube" | "launch">("jarvis");
   const [isLightMode, setIsLightMode] = useState(false);
   const [timeStr, setTimeStr] = useState("");
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
@@ -192,6 +193,16 @@ export default function CommandCenter() {
               >
                 <Tv className="w-3.5 h-3.5" /> YouTube Studio
               </button>
+              <button
+                onClick={() => setActiveTab("launch")}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
+                  activeTab === "launch"
+                    ? "bg-indigo-600/15 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/5"
+                    : "border-transparent text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                <Server className="w-3.5 h-3.5" /> Launch Center
+              </button>
             </div>
             
             <div className="text-[10px] font-mono text-indigo-400/60 font-bold px-3 py-1 bg-indigo-500/5 border border-indigo-500/10 rounded-lg">
@@ -208,6 +219,7 @@ export default function CommandCenter() {
             {activeTab === "saas" && <SaaSDashboard backendUrl={backendUrl} />}
             {activeTab === "knowledge" && <KnowledgeBase backendUrl={backendUrl} />}
             {activeTab === "youtube" && <YouTubeDashboard backendUrl={backendUrl} />}
+            {activeTab === "launch" && <LaunchCenter backendUrl={backendUrl} />}
           </div>
         </div>
       </main>
