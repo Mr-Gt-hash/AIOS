@@ -35,6 +35,10 @@ class User(BaseModel):
     username: str
     roles: List[str]
     created_at: str
+    email: Optional[str] = None
+    is_verified: bool = False
+    avatar_url: Optional[str] = None
+    forgot_token: Optional[str] = None
 
 
 class Session(BaseModel):
@@ -73,9 +77,24 @@ class AuthService:
                     username TEXT UNIQUE NOT NULL,
                     hashed_password TEXT NOT NULL,
                     roles TEXT NOT NULL, -- JSON array
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    email TEXT,
+                    is_verified INTEGER DEFAULT 0,
+                    avatar_url TEXT,
+                    forgot_token TEXT
                 )
             """)
+            # Run schema migrations to add columns if they are missing
+            cursor.execute("PRAGMA table_info(users)")
+            columns = [col[1] for col in cursor.fetchall()]
+            if "email" not in columns:
+                cursor.execute("ALTER TABLE users ADD COLUMN email TEXT")
+            if "is_verified" not in columns:
+                cursor.execute("ALTER TABLE users ADD COLUMN is_verified INTEGER DEFAULT 0")
+            if "avatar_url" not in columns:
+                cursor.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT")
+            if "forgot_token" not in columns:
+                cursor.execute("ALTER TABLE users ADD COLUMN forgot_token TEXT")
             # API Keys table
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS api_keys (
@@ -105,23 +124,33 @@ class AuthService:
 
     # ── User Account Operations ──────────────────────────────────
 
-    def register_user(self, username: str, password_raw: str, roles: List[str]) -> User:
+    def register_user(self, username: str, password_raw: str, roles: List[str], email: Optional[str] = None) -> User:
         """Register a new user account with secure password hash."""
         hashed_password = pwd_context.hash(password_raw)
         user_id = f"usr-{uuid.uuid4().hex[:8]}"
         created_at = utc_now_iso()
         roles_json = json_dumps(roles)
+        avatar_url = f"https://api.dicebear.com/7.x/bottts/svg?seed={username}"
         
         conn = sqlite3.connect(self.db_path)
         try:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT INTO users (user_id, username, hashed_password, roles, created_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (user_id, username, hashed_password, roles_json, created_at))
+                INSERT INTO users (user_id, username, hashed_password, roles, created_at, email, is_verified, avatar_url, forgot_token)
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL)
+            """, (user_id, username, hashed_password, roles_json, created_at, email, avatar_url))
             conn.commit()
             logger.info(f"User registered: {username} ({user_id}) | roles={roles}")
-            return User(user_id=user_id, username=username, roles=roles, created_at=created_at)
+            return User(
+                user_id=user_id, 
+                username=username, 
+                roles=roles, 
+                created_at=created_at,
+                email=email,
+                is_verified=False,
+                avatar_url=avatar_url,
+                forgot_token=None
+            )
         except sqlite3.IntegrityError:
             raise ValueError(f"Username '{username}' is already taken.")
         finally:
@@ -141,7 +170,11 @@ class AuthService:
                     user_id=row["user_id"],
                     username=row["username"],
                     roles=roles,
-                    created_at=row["created_at"]
+                    created_at=row["created_at"],
+                    email=row["email"],
+                    is_verified=bool(row["is_verified"]),
+                    avatar_url=row["avatar_url"],
+                    forgot_token=row["forgot_token"]
                 )
         except Exception as e:
             logger.error(f"Error during authenticate_user: {e}")

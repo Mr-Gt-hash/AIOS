@@ -12,6 +12,11 @@ from agents.youtube_agent import YouTubeAgent
 from agents.script_agent import ScriptAgent
 from agents.seo_agent import SEOAgent
 from agents.marketing_agent import MarketingAgent
+from agents.content_writer_agent import ContentWriterAgent
+from agents.email_assistant_agent import EmailAssistantAgent
+from agents.customer_support_agent import CustomerSupportAgent
+import sqlite3
+import json
 
 
 class LegacyAgentWrapper(BaseAgent):
@@ -61,7 +66,6 @@ class LegacyAgentWrapper(BaseAgent):
         raw = await self._llm(prompt, system)
         
         # Format response
-        import json
         try:
             data = json.loads(raw)
         except Exception:
@@ -74,13 +78,44 @@ class LegacyAgentWrapper(BaseAgent):
         return self._make_result(task, output)
 
 
+class DynamicCustomAgent(BaseAgent):
+    """Enables dynamic SQLite-configured custom agents."""
+    def __init__(self, employee_id: str, name: str, department: str, specialization: str, system_prompt: str, tools: List[str], knowledge_base: str, kpi_targets: Dict[str, float]):
+        super().__init__()
+        self.employee_id = employee_id
+        self.employee_name = name
+        self.department = department
+        self.specialization = specialization
+        self.kpi_targets = kpi_targets
+        self.system_prompt_override = system_prompt
+        self.tools_allowed = tools
+        self.knowledge_base_content = knowledge_base
+
+        self.register_capability(
+            action="execute_custom_task",
+            description=f"Executes generic tasks under {specialization} guidelines.",
+            parameters_schema={}
+        )
+        
+    async def handle_execute_custom_task(self, params: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
+        # Build prompt using custom guidelines
+        prompt = f"Parameters: {params}\nContext: {context}"
+        system = f"{self.system_prompt_override}\nKnowledge base context:\n{self.knowledge_base_content}"
+        raw = await self._llm(prompt, system)
+        try:
+            data = json.loads(raw)
+        except Exception:
+            data = {"summary": raw, "output": raw}
+        return data
+
+
 # Roster definitions mapping employee ID to modular/legacy subclass
 _ROSTER_REGISTRY: Dict[str, BaseAgent] = {}
 
 def get_roster_registry() -> Dict[str, BaseAgent]:
     global _ROSTER_REGISTRY
     if not _ROSTER_REGISTRY:
-        # Instantiate modular agents
+        # Instantiate modular base agents
         research = ResearchAgent()
         research.initialize()
         
@@ -95,6 +130,15 @@ def get_roster_registry() -> Dict[str, BaseAgent]:
         
         marketing = MarketingAgent()
         marketing.initialize()
+
+        content = ContentWriterAgent()
+        content.initialize()
+
+        email = EmailAssistantAgent()
+        email.initialize()
+
+        support = CustomerSupportAgent()
+        support.initialize()
         
         # Legacy wrappers for other roster items
         ceo = LegacyAgentWrapper("ceo_ai", "CEO AI", "Executive", "Strategic planning", {"system_health": 99.0, "task_completion_rate": 95.0, "active_ai_employees": 12.0})
@@ -115,9 +159,6 @@ def get_roster_registry() -> Dict[str, BaseAgent]:
         hr = LegacyAgentWrapper("hr_ai", "HR AI", "People", "Culture", {"culture_score": 85.0})
         hr.initialize()
         
-        support = LegacyAgentWrapper("customer_support_ai", "Customer Support AI", "Customer Success", "Issue resolution", {"satisfaction_score": 92.0})
-        support.initialize()
-        
         _ROSTER_REGISTRY = {
             "ceo_ai": ceo,
             "manager_ai": manager,
@@ -126,13 +167,44 @@ def get_roster_registry() -> Dict[str, BaseAgent]:
             "script_ai": script,
             "seo_ai": seo,
             "marketing_ai": marketing,
+            "content_writer_ai": content,
+            "email_assistant_ai": email,
+            "customer_support_ai": support,
             "thumbnail_ai": thumbnail,
             "finance_ai": finance,
             "sales_ai": sales,
-            "hr_ai": hr,
-            "customer_support_ai": support
+            "hr_ai": hr
         }
-    return _ROSTER_REGISTRY
+        
+    # Dynamically query custom employees table and merge into registry
+    active_roster = {**_ROSTER_REGISTRY}
+    conn = sqlite3.connect("auth.db")
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM custom_employees")
+        rows = cursor.fetchall()
+        for r in rows:
+            emp_id = r["employee_id"]
+            custom_agent = DynamicCustomAgent(
+                employee_id=emp_id,
+                name=r["name"],
+                department=r["department"],
+                specialization=r["specialization"],
+                system_prompt=r["system_prompt"],
+                tools=json.loads(r["tools"]),
+                knowledge_base=r["knowledge_base"],
+                kpi_targets=json.loads(r["kpi_targets"])
+            )
+            custom_agent.initialize()
+            active_roster[emp_id] = custom_agent
+    except Exception as e:
+        # Silently fail if table not initialized yet during bootstrap migrations
+        pass
+    finally:
+        conn.close()
+
+    return active_roster
 
 
 def get_agent_from_registry(employee_id: str) -> BaseAgent:

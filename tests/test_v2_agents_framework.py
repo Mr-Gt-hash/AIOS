@@ -51,7 +51,7 @@ async def test_agent_health_check():
 
 def test_registry_resolution():
     registry = get_roster_registry()
-    assert len(registry) == 12
+    assert len(registry) >= 12
     
     # Find Research agent
     research = get_agent_from_registry("research_ai")

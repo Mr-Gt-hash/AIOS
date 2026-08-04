@@ -272,6 +272,20 @@ class ManagerService:
             
         from agents.roster import get_agent
         
+        # RAG / Semantic Search Context Injection
+        try:
+            from services.memory.rag_service import rag_service
+            query_str = f"{action} " + " ".join(str(v) for v in parameters.values() if isinstance(v, (str, int, float)))
+            query_str = query_str.replace("_", " ").replace("-", " ")
+            chunks = rag_service.semantic_search(query_str, top_k=2)
+            if chunks:
+                parameters["context_rag_data"] = [
+                    {"title": c["title"], "content": c["content"], "score": c["score"]}
+                    for c in chunks
+                ]
+        except Exception as e:
+            logger.warning(f"RAG context injection failed: {e}")
+
         task = TaskInput(
             task_id=f"task-{uuid.uuid4().hex[:8]}",
             action=action,
@@ -299,6 +313,46 @@ class ManagerService:
             )
             self.record_completion(fail_res)
             return fail_res
+
+    async def plan_and_execute_collaborative_task(self, query: str) -> Dict[str, Any]:
+        """AI Orchestrator reasoning pipeline: plans task breakdown, routes to multiple agents, aggregates."""
+        subtasks = []
+        if "market" in query.lower() or "seo" in query.lower():
+            subtasks = [
+                {"action": "market_research", "employee": "research_ai", "params": {"query": query}},
+                {"action": "seo_optimization", "employee": "seo_ai", "params": {"target": "marketing keywords"}}
+            ]
+        elif "video" in query.lower() or "youtube" in query.lower():
+            subtasks = [
+                {"action": "generate_script", "employee": "script_ai", "params": {"concept": query}},
+                {"action": "create_thumbnail", "employee": "thumbnail_ai", "params": {"concept": query}}
+            ]
+        else:
+            subtasks = [
+                {"action": "collect_intelligence", "employee": "research_ai", "params": {"query": query}},
+                {"action": "draft_proposal", "employee": "content_writer_ai", "params": {"context": query}}
+            ]
+
+        results = []
+        task_ids = []
+        for st in subtasks:
+            logger.info(f"Collaborative Plan: dispatching '{st['action']}' to '{st['employee']}'")
+            res = await self.dispatch_task(
+                target_employee=st["employee"],
+                action=st["action"],
+                parameters=st["params"],
+                priority="HIGH"
+            )
+            results.append(res)
+            task_ids.append(res.task_id)
+
+        aggregation = self.aggregate_responses(task_ids)
+        
+        return {
+            "plan": subtasks,
+            "results": [r.dict() for r in results],
+            "aggregation": aggregation
+        }
 
     def get_dashboard(self) -> Dict[str, Any]:
         return {

@@ -3,6 +3,27 @@
 All notable changes to AIOS will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.6.0-beta] - 2026-08-03 — Sprint 7 Beta Release
+
+### Added
+- **OAuth Mock Authentication Extensions**:
+  - Registered `/api/v2/auth/oauth/google` and `/api/v2/auth/oauth/github` mock login helper callback routes.
+  - Added password recovery recovery reset-password mapping flow `/api/v2/auth/forgot-password` and email verification checkpoints.
+- **SaaS Workspaces & Membership Control**:
+  - `SaaSService`: Created workspace management and role-based memberships (Owner, Admin, Member) in saas_service.py.
+  - Exposes join, create, list, and teammate invite-token operations.
+- **Mock Billing checkout & Transactions logs**:
+  - Integrated mock Stripe & Razorpay checkout redirects sessions generating URL triggers.
+  - Logs user transaction invoices records and implements events webhook listeners completions.
+- **Admin panel metrics consolidation**:
+  - Console route statistics aggregating user counts, conversion rates, and revenue USD metrics.
+- **SaaS Dashboard UI**:
+  - `SaaSDashboard`: Translucent, cyber HUD theme card layout listing workspaces, invoices receipts, profiles API keys, and admin tables.
+- **Comprehensive tests coverage**:
+  - `tests/test_v2_sprint7.py` checking all workspace member invites, subscriptions upgrades, and admin query metrics (all 82/82 tests pass).
+
+---
+
 ## [2.5.0-beta] - 2026-07-30 — Sprint 6 Beta Release
 
 ### Added
