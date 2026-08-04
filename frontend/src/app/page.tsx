@@ -13,10 +13,10 @@ import { ConfirmationModal } from "../components/ConfirmationModal";
 import { VoiceSettings } from "../components/VoiceSettings";
 import { MobileCompanion } from "../components/MobileCompanion";
 import { ThreeDBackground } from "../components/ThreeDBackground";
-import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon } from "lucide-react";
+import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon, Database, Tv } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas">("jarvis");
+  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube">("jarvis");
   const [isLightMode, setIsLightMode] = useState(false);
   const [timeStr, setTimeStr] = useState("");
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
