@@ -152,8 +152,8 @@ class JarvisDesktopApp:
         self.input_entry.bind("<Return>", lambda e: self.send_command())
 
         # Microphone listener button
-        self.mic_btn = tk.Button(bottom_hud, text="🎤", font=("Inter", 12), bg=self.c_bg_card, fg=self.c_cyan, activebackground=self.c_violet, bd=1, relief="solid", command=self.toggle_mic)
-        self.mic_btn.pack(side="left", padx=(0, 10), width=3)
+        self.mic_btn = tk.Button(bottom_hud, text="🎤", font=("Inter", 12), bg=self.c_bg_card, fg=self.c_cyan, activebackground=self.c_violet, bd=1, relief="solid", command=self.toggle_mic, width=3)
+        self.mic_btn.pack(side="left", padx=(0, 10))
         self.mic_btn.configure(highlightbackground=self.c_border, highlightcolor=self.c_cyan, highlightthickness=1)
 
         self.send_btn = tk.Button(bottom_hud, text="TRANSMIT", font=("Space Grotesk", 9, "bold"), bg=self.c_cyan, fg=self.c_bg, activebackground=self.c_violet, activeforeground="#ffffff", bd=0, command=self.send_command)
