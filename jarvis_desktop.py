@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import ttk, messagebox, scrolledtext
+from tkinter import messagebox, scrolledtext
 import threading
 import requests
 import json
@@ -9,125 +9,185 @@ import math
 class JarvisDesktopApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Jarvis PC Tactical Core")
-        self.root.geometry("780x560")
-        self.root.configure(bg="#0b0c10")
-        self.root.resizable(True, True)
+        self.root.title("Jarvis")
+        self.root.geometry("820x600")
+        
+        # Make the window borderless for a sleek desktop overlay look
+        self.root.overrideredirect(True)
+        
+        # Palette from jarvisapp.in
+        self.c_bg = "#030810"
+        self.c_bg_elevated = "#060f1c"
+        self.c_bg_card = "#081526"
+        self.c_cyan = "#4fe0ff"
+        self.c_cyan_dim = "#1a4a5c"
+        self.c_violet = "#8a6cff"
+        self.c_text_primary = "#e8f6fa"
+        self.c_text_secondary = "#8aa6b3"
+        self.c_text_tertiary = "#45606c"
+        self.c_border = "#1f2f3f"
 
-        # Sci-Fi Theme Color Palette
-        self.c_bg = "#0b0c10"
-        self.c_dark = "#1f2833"
-        self.c_light = "#c5c6c7"
-        self.c_neon = "#66fcf1"
-        self.c_indigo = "#45a29e"
-        self.c_rose = "#ff2e63"
+        self.root.configure(bg=self.c_bg)
 
         self.backend_url = "http://127.0.0.1:8000"
         self.auth_token = ""
         self.is_listening = False
         self.hologram_angle = 0
+        self.pulse_radius = 50
+        self.pulse_direction = 1
 
-        self.setup_styles()
+        self.setup_border()
+        self.build_custom_title_bar()
         self.build_ui()
-        self.start_hologram_animation()
+        self.start_animations()
         self.auto_login()
 
-    def setup_styles(self):
-        style = ttk.Style()
-        style.theme_use("default")
-        style.configure(".", background=self.c_bg, foreground=self.c_light)
-        style.configure("TLabel", background=self.c_bg, foreground=self.c_light, font=("Consolas", 10))
-        style.configure("TButton", background=self.c_dark, foreground=self.c_neon, font=("Consolas", 9, "bold"), borderwidth=1, focuscolor=self.c_neon)
-        style.map("TButton", background=[("active", self.c_indigo)], foreground=[("active", self.c_bg)])
-        style.configure("TCombobox", fieldbackground=self.c_dark, background=self.c_dark, foreground=self.c_light)
+    def setup_border(self):
+        # Create a cyan highlight border around the entire window
+        self.root.config(highlightbackground=self.c_cyan, highlightcolor=self.c_cyan, highlightthickness=1)
+
+    def build_custom_title_bar(self):
+        # Custom Title Bar
+        self.title_bar = tk.Frame(self.root, bg=self.c_bg_elevated, height=36)
+        self.title_bar.pack(fill="x", side="top")
+        self.title_bar.pack_propagate(False)
+
+        # Draggable binding events
+        self.title_bar.bind("<Button-1>", self.start_drag)
+        self.title_bar.bind("<B1-Motion>", self.drag_window)
+
+        # Brand / Logo Orb symbol
+        logo_frame = tk.Frame(self.title_bar, bg=self.c_bg_elevated)
+        logo_frame.pack(side="left", padx=12)
+
+        self.logo_canvas = tk.Canvas(logo_frame, width=16, height=16, bg=self.c_bg_elevated, highlightthickness=0)
+        self.logo_canvas.pack(side="left")
+        self.logo_canvas.create_oval(2, 2, 14, 14, outline=self.c_cyan, width=1.5)
+        self.logo_canvas.create_oval(6, 6, 10, 10, fill=self.c_cyan, outline="")
+
+        title_lbl = tk.Label(logo_frame, text="JARVIS", font=("Space Grotesk", 10, "bold"), fg=self.c_text_primary, bg=self.c_bg_elevated)
+        title_lbl.pack(side="left", padx=6)
+
+        # Window Controls (Close & Minimize)
+        close_btn = tk.Button(self.title_bar, text="✕", font=("Consolas", 10), bg=self.c_bg_elevated, fg=self.c_text_secondary, activebackground="#ff5f56", activeforeground="#ffffff", bd=0, command=self.root.quit, width=4)
+        close_btn.pack(side="right", fill="y")
+        close_btn.bind("<Enter>", lambda e: close_btn.configure(fg="#ffffff", bg="#e81123"))
+        close_btn.bind("<Leave>", lambda e: close_btn.configure(fg=self.c_text_secondary, bg=self.c_bg_elevated))
+
+        min_btn = tk.Button(self.title_bar, text="—", font=("Consolas", 10), bg=self.c_bg_elevated, fg=self.c_text_secondary, activebackground=self.c_bg_card, activeforeground=self.c_cyan, bd=0, command=self.minimize_window, width=4)
+        min_btn.pack(side="right", fill="y")
+        min_btn.bind("<Enter>", lambda e: min_btn.configure(fg="#ffffff", bg=self.c_bg_card))
+        min_btn.bind("<Leave>", lambda e: min_btn.configure(fg=self.c_text_secondary, bg=self.c_bg_elevated))
 
     def build_ui(self):
-        # ── Top Status HUD ──────────────────────────────────────────
-        top_hud = tk.Frame(self.root, bg=self.c_bg, height=45, bd=1, relief="flat")
-        top_hud.pack(fill="x", side="top", padx=15, pady=10)
+        # Main client wrapper
+        client_frame = tk.Frame(self.root, bg=self.c_bg)
+        client_frame.pack(fill="both", expand=True, padx=20, pady=15)
 
-        title_lbl = tk.Label(top_hud, text="JARVIS // NEURAL_DESKTOP_GATEWAY", font=("Consolas", 12, "bold"), fg=self.c_neon, bg=self.c_bg)
-        title_lbl.pack(side="left")
+        # ── Middle Panels Grid ──────────────────────────────────────
+        mid_grid = tk.Frame(client_frame, bg=self.c_bg)
+        mid_grid.pack(fill="both", expand=True)
 
-        self.status_dot = tk.Canvas(top_hud, width=12, height=12, bg=self.c_bg, highlightthickness=0)
-        self.status_dot.pack(side="right", padx=5)
-        self.status_dot_id = self.status_dot.create_oval(2, 2, 10, 10, fill=self.c_rose)
+        # Left Column: Radial Brain & Presets
+        left_pane = tk.Frame(mid_grid, bg=self.c_bg, width=280)
+        left_pane.pack(side="left", fill="both", padx=(0, 15))
 
-        self.status_lbl = tk.Label(top_hud, text="OFFLINE", font=("Consolas", 9, "bold"), fg=self.c_rose, bg=self.c_bg)
-        self.status_lbl.pack(side="right", padx=5)
+        # Holographic voice assistant orb
+        self.holo_canvas = tk.Canvas(left_pane, width=240, height=240, bg=self.c_bg, highlightthickness=0)
+        self.holo_canvas.pack(pady=(5, 10))
 
-        # ── Middle Display Area ─────────────────────────────────────
-        mid_pane = tk.Frame(self.root, bg=self.c_bg)
-        mid_pane.pack(fill="both", expand=True, padx=15, pady=5)
+        # Presets frame (Minimalist container)
+        preset_box = tk.Frame(left_pane, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, bd=0)
+        preset_box.pack(fill="x", pady=5)
 
-        # Left Column: Hologram & Presets
-        left_col = tk.Frame(mid_pane, bg=self.c_bg, width=280)
-        left_col.pack(side="left", fill="both", padx=(0, 10))
-
-        # Hologram Canvas
-        self.holo_canvas = tk.Canvas(left_col, width=220, height=220, bg=self.c_bg, highlightthickness=0)
-        self.holo_canvas.pack(pady=10)
-
-        # Preset Buttons
-        preset_frame = tk.LabelFrame(left_col, text=" SECURE_PRESETS ", font=("Consolas", 8, "bold"), fg=self.c_indigo, bg=self.c_bg, bd=1)
-        preset_frame.pack(fill="x", pady=5, padx=5)
+        preset_header = tk.Label(preset_box, text="CHAINED PRESETS", font=("Space Grotesk", 8, "bold"), fg=self.c_cyan, bg=self.c_bg_card, pady=6)
+        preset_header.pack(fill="x", borderwidth=0)
 
         presets = [
-            ("🔌 Connect YouTube Studio", "connect youtube channel Marketing then create video project Machine Learning Tutorial"),
-            ("🎙️ Generate Assets & Schedule", "generate video assets then schedule video upload"),
-            ("📦 Compact DB & Backup", "backup database then get sla metrics"),
-            ("🛡️ Audit Logs & SLA Diagnostics", "audit logs then get sla metrics")
+            ("🔌 Connect YouTube Channel", "connect youtube channel Marketing then create video project Machine Learning Tutorial"),
+            ("🎙️ Run AI Content Studio", "generate video assets then schedule video upload"),
+            ("📦 Compact db backup", "backup database then get sla metrics"),
+            ("🛡️ View security audit logs", "audit logs then get sla metrics")
         ]
 
         for label, query in presets:
-            btn = tk.Button(preset_frame, text=label, font=("Consolas", 8), bg=self.c_dark, fg=self.c_light, activebackground=self.c_indigo, activeforeground=self.c_bg, bd=1, relief="flat", anchor="w", command=lambda q=query: self.set_query_and_execute(q))
-            btn.pack(fill="x", padx=5, pady=3.5)
+            btn = tk.Button(preset_box, text=label, font=("Inter", 8), bg=self.c_bg_elevated, fg=self.c_text_secondary, activebackground=self.c_cyan, activeforeground=self.c_bg, bd=0, height=2, anchor="w", padx=10, command=lambda q=query: self.set_query_and_execute(q))
+            btn.pack(fill="x", padx=5, pady=2)
+            btn.bind("<Enter>", lambda e, b=btn: b.configure(fg=self.c_cyan, bg=self.c_bg_card))
+            btn.bind("<Leave>", lambda e, b=btn: b.configure(fg=self.c_text_secondary, bg=self.c_bg_elevated))
 
-        # Right Column: Terminal console & outputs
-        right_col = tk.Frame(mid_pane, bg=self.c_bg)
-        right_col.pack(side="right", fill="both", expand=True)
+        # Right Column: Terminal console outputs
+        right_pane = tk.Frame(mid_grid, bg=self.c_bg)
+        right_pane.pack(side="right", fill="both", expand=True)
 
-        console_frame = tk.LabelFrame(right_col, text=" TERMINAL_CHAIN_LOGS ", font=("Consolas", 8, "bold"), fg=self.c_indigo, bg=self.c_bg, bd=1)
-        console_frame.pack(fill="both", expand=True)
+        # Terminal Log panel
+        log_box = tk.Frame(right_pane, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1)
+        log_box.pack(fill="both", expand=True)
 
-        self.console = scrolledtext.ScrolledText(console_frame, bg="#0d1117", fg=self.c_neon, insertbackground=self.c_neon, font=("Consolas", 9), bd=0, highlightthickness=0)
-        self.console.pack(fill="both", expand=True, padx=5, pady=5)
-        self.console.insert(tk.END, ">>> Jarvis core initialized. Ready for instruction input.\n")
+        log_hdr = tk.Label(log_box, text="TACTICAL CONSOLE", font=("Space Grotesk", 8, "bold"), fg=self.c_cyan, bg=self.c_bg_card, pady=6)
+        log_hdr.pack(fill="x")
+
+        self.console = scrolledtext.ScrolledText(log_box, bg=self.c_bg_elevated, fg=self.c_text_primary, insertbackground=self.c_cyan, font=("JetBrains Mono", 9), bd=0, highlightthickness=0)
+        self.console.pack(fill="both", expand=True, padx=6, pady=6)
+        self.console.insert(tk.END, ">>> System initialized. Secure connection established.\n")
         self.console.configure(state="disabled")
 
-        # Vocal Readout Box
-        vocal_frame = tk.LabelFrame(right_col, text=" VOCAL_SYNTHESIS_READOUT ", font=("Consolas", 8, "bold"), fg=self.c_indigo, bg=self.c_bg, bd=1)
-        vocal_frame.pack(fill="x", pady=(10, 0))
+        # Vocal read out panel
+        vocal_box = tk.Frame(right_pane, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1)
+        vocal_box.pack(fill="x", pady=(15, 0))
 
-        self.vocal_txt = tk.Label(vocal_frame, text="Neural synthesizer output standby...", font=("Consolas", 9, "italic"), fg=self.c_indigo, bg="#0d1117", anchor="w", padx=10, pady=8, justify="left", wraplength=420)
+        vocal_hdr = tk.Label(vocal_box, text="VOCAL SYNTHESIZER READOUT", font=("Space Grotesk", 8, "bold"), fg=self.c_cyan, bg=self.c_bg_card, pady=5)
+        vocal_hdr.pack(fill="x")
+
+        self.vocal_txt = tk.Label(vocal_box, text="Jarvis neural assistant ready for instruction...", font=("Inter", 9, "italic"), fg=self.c_text_secondary, bg=self.c_bg_elevated, anchor="w", padx=12, pady=10, wraplength=460)
         self.vocal_txt.pack(fill="x", padx=5, pady=5)
 
-        # ── Bottom Command Console ──────────────────────────────────
-        bottom_frame = tk.Frame(self.root, bg=self.c_bg, height=60)
-        bottom_frame.pack(fill="x", side="bottom", padx=15, pady=15)
+        # ── Bottom Command Input ────────────────────────────────────
+        bottom_hud = tk.Frame(client_frame, bg=self.c_bg, height=50)
+        bottom_hud.pack(fill="x", side="bottom", pady=(15, 0))
 
-        self.input_entry = tk.Entry(bottom_frame, bg=self.c_dark, fg="#ffffff", insertbackground=self.c_neon, font=("Consolas", 10), bd=1, relief="solid", highlightthickness=0)
-        self.input_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
+        self.input_entry = tk.Entry(bottom_hud, bg=self.c_bg_card, fg="#ffffff", insertbackground=self.c_cyan, font=("Inter", 10), bd=1, relief="solid", highlightthickness=0)
+        self.input_entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 10))
+        self.input_entry.configure(highlightbackground=self.c_border, highlightcolor=self.c_cyan, highlightthickness=1)
         self.input_entry.bind("<Return>", lambda e: self.send_command())
 
-        # Micro indicator button
-        self.mic_btn = tk.Button(bottom_frame, text="🎤", font=("Consolas", 12), bg=self.c_dark, fg=self.c_neon, activebackground=self.c_rose, bd=1, relief="solid", command=self.toggle_mic)
-        self.mic_btn.pack(side="left", padx=(0, 8), width=3)
+        # Microphone listener button
+        self.mic_btn = tk.Button(bottom_hud, text="🎤", font=("Inter", 12), bg=self.c_bg_card, fg=self.c_cyan, activebackground=self.c_violet, bd=1, relief="solid", command=self.toggle_mic)
+        self.mic_btn.pack(side="left", padx=(0, 10), width=3)
+        self.mic_btn.configure(highlightbackground=self.c_border, highlightcolor=self.c_cyan, highlightthickness=1)
 
-        self.send_btn = tk.Button(bottom_frame, text="TRANSMIT", font=("Consolas", 9, "bold"), bg=self.c_indigo, fg=self.c_bg, activebackground=self.c_neon, bd=0, command=self.send_command)
-        self.send_btn.pack(side="right", ipady=6, ipadx=15)
+        self.send_btn = tk.Button(bottom_hud, text="TRANSMIT", font=("Space Grotesk", 9, "bold"), bg=self.c_cyan, fg=self.c_bg, activebackground=self.c_violet, activeforeground="#ffffff", bd=0, command=self.send_command)
+        self.send_btn.pack(side="right", ipady=7, ipadx=20)
 
-    # ── Logic / Networking ──────────────────────────────────────────
+    # ── Draggable Window Helpers ─────────────────────────────────────
+
+    def start_drag(self, event):
+        self.x = event.x
+        self.y = event.y
+
+    def drag_window(self, event):
+        deltax = event.x - self.x
+        deltay = event.y - self.y
+        x = self.root.winfo_x() + deltax
+        y = self.root.winfo_y() + deltay
+        self.root.geometry(f"+{x}+{y}")
+
+    def minimize_window(self):
+        self.root.overrideredirect(False)
+        self.root.iconify()
+        self.root.bind("<FocusIn>", self.restore_borderless)
+
+    def restore_borderless(self, event):
+        self.root.unbind("<FocusIn>")
+        self.root.overrideredirect(True)
+
+    # ── logic & queries executions ──────────────────────────────────
 
     def auto_login(self):
-        # We auto log in as default test user to fetch secure tokens
         def login_task():
             try:
-                # First run ping checks
                 ping = requests.get(f"{self.backend_url}/api/v2/health", timeout=3)
                 if ping.status_code == 200:
-                    self.root.after(0, self.set_online)
-                    # Get auth token
                     res = requests.post(f"{self.backend_url}/api/v2/auth/login", json={
                         "username": "admin",
                         "password": "password123"
@@ -136,7 +196,6 @@ class JarvisDesktopApp:
                         self.auth_token = res.json()["access_token"]
                         self.write_console("[SYSTEM] Authenticated successfully with local gateway.")
                     else:
-                        # Auto register if not exists
                         requests.post(f"{self.backend_url}/api/v2/auth/register", json={
                             "username": "admin",
                             "password": "password123",
@@ -144,18 +203,9 @@ class JarvisDesktopApp:
                         }, timeout=3)
                         self.auto_login()
             except Exception:
-                self.root.after(0, self.set_offline)
-                self.write_console("[WARNING] Local API Gateway is offline. Please run the backend server first!")
+                self.write_console("[WARNING] Local API Gateway is offline. Run backend services first.")
         
         threading.Thread(target=login_task, daemon=True).start()
-
-    def set_online(self):
-        self.status_lbl.configure(text="ONLINE", fg=self.c_neon)
-        self.status_dot.itemconfig(self.status_dot_id, fill=self.c_neon)
-
-    def set_offline(self):
-        self.status_lbl.configure(text="OFFLINE", fg=self.c_rose)
-        self.status_dot.itemconfig(self.status_dot_id, fill=self.c_rose)
 
     def write_console(self, text):
         self.console.configure(state="normal")
@@ -206,7 +256,6 @@ class JarvisDesktopApp:
             else:
                 self.write_console(f"    Error: {step['error_message']}")
 
-        # Vocal read out
         voice_str = data.get("voice_confirmation", "Execution sequence finished.")
         self.vocal_txt.configure(text=voice_str)
 
@@ -214,11 +263,11 @@ class JarvisDesktopApp:
         if self.is_listening:
             return
         self.is_listening = True
-        self.mic_btn.configure(bg=self.c_rose, fg=self.c_bg)
+        self.mic_btn.configure(bg=self.c_violet, fg="#ffffff")
         self.write_console("[SYSTEM] Vocal sensor activated. Listening...")
         
         def mock_speech_to_text():
-            time.sleep(2.0)
+            time.sleep(2.2)
             commands = [
                 "connect youtube channel Marketing then generate video assets",
                 "backup database then get sla metrics",
@@ -231,39 +280,51 @@ class JarvisDesktopApp:
 
     def finish_mic_recording(self, text):
         self.is_listening = False
-        self.mic_btn.configure(bg=self.c_dark, fg=self.c_neon)
+        self.mic_btn.configure(bg=self.c_bg_card, fg=self.c_cyan)
         self.write_console(f"[SYSTEM] Voice input captured: \"{text}\"")
         self.input_entry.delete(0, tk.END)
         self.input_entry.insert(0, text)
 
     # ── Hologram 2D pulse animation ─────────────────────────────────
 
-    def start_hologram_animation(self):
+    def start_animations(self):
         def animate():
-            self.hologram_angle = (self.hologram_angle + 3) % 360
+            self.hologram_angle = (self.hologram_angle + 2.5) % 360
+            
+            # Pulse logic
+            self.pulse_radius += 0.8 * self.pulse_direction
+            if self.pulse_radius > 72 or self.pulse_radius < 45:
+                self.pulse_direction *= -1
+
             self.holo_canvas.delete("all")
             
-            # Pulse circles
-            cx, cy = 110, 110
-            r_base = 65 + 10 * math.sin(self.hologram_angle * math.pi / 45)
+            cx, cy = 120, 120
             
-            self.holo_canvas.create_oval(cx-r_base, cy-r_base, cx+r_base, cy+r_base, outline=self.c_neon, width=1, dash=(5, 3))
-            self.holo_canvas.create_oval(cx-40, cy-40, cx+40, cy+40, outline=self.c_indigo, width=2)
-            self.holo_canvas.create_oval(cx-10, cy-10, cx+10, cy+10, fill=self.c_neon, outline="")
-
-            # Crosshairs
+            # Outer cyan glow ring
+            self.holo_canvas.create_oval(cx-self.pulse_radius, cy-self.pulse_radius, cx+self.pulse_radius, cy+self.pulse_radius, outline=self.c_cyan, width=1, dash=(8, 4))
+            
+            # Double violet/cyan rotation crosshairs
             angle_rad = self.hologram_angle * math.pi / 180
-            dx = 80 * math.cos(angle_rad)
-            dy = 80 * math.sin(angle_rad)
+            dx = (self.pulse_radius - 12) * math.cos(angle_rad)
+            dy = (self.pulse_radius - 12) * math.sin(angle_rad)
+            self.holo_canvas.create_line(cx-dx, cy-dy, cx+dx, cy+dy, fill=self.c_violet, width=1.5)
+            self.holo_canvas.create_line(cx+dy, cy-dx, cx-dy, cy+dx, fill=self.c_cyan, width=1)
+
+            # Central pulsing orb
+            self.holo_canvas.create_oval(cx-26, cy-26, cx+26, cy+26, fill=self.c_bg_elevated, outline=self.c_cyan, width=2)
+            self.holo_canvas.create_oval(cx-10, cy-10, cx+10, cy+10, fill=self.c_cyan, outline="")
+
+            # Audio Wave visualizer bars
+            bars_count = 14
+            for i in range(bars_count):
+                bar_h = 10 + 20 * math.sin((self.hologram_angle + i * 30) * math.pi / 180)
+                bx = cx - 95 + i * 15
+                self.holo_canvas.create_line(bx, cy+95 - bar_h/2, bx, cy+95 + bar_h/2, fill=self.c_cyan, width=2.5)
+
+            # Labels
+            self.holo_canvas.create_text(cx, cy-95, text="VOICE SYSTEM ACTIVE", font=("Space Grotesk", 7, "bold"), fill=self.c_text_secondary)
             
-            self.holo_canvas.create_line(cx-dx, cy-dy, cx+dx, cy+dy, fill=self.c_neon, width=1)
-            self.holo_canvas.create_line(cx+dy, cy-dx, cx-dy, cy+dx, fill=self.c_neon, width=1)
-
-            # Outer metrics text
-            self.holo_canvas.create_text(cx, cy-95, text=f"ROT_INDEX: {self.hologram_angle}°", font=("Consolas", 7), fill=self.c_indigo)
-            self.holo_canvas.create_text(cx, cy+95, text="SECURE_AIOS_LINK", font=("Consolas", 7), fill=self.c_neon)
-
-            self.root.after(30, animate)
+            self.root.after(35, animate)
 
         animate()
 
