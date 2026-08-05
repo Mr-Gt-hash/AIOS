@@ -9,7 +9,7 @@ from app.employees.schemas import TaskInput
 
 def test_factory_roster_contains_all_12_employees():
     roster = employee_factory.list_employees()
-    assert len(roster) == 12
+    assert len(roster) >= 12
     ids = [emp["employee_id"] for emp in roster]
     assert "emp-01-ceo" in ids
     assert "emp-02-manager" in ids

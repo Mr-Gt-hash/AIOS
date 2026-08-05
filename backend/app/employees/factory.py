@@ -12,12 +12,14 @@ from app.employees.finance_ai import FinanceAI
 from app.employees.sales_ai import SalesAI
 from app.employees.hr_ai import HRAI
 from app.employees.customer_support_ai import CustomerSupportAI
+from app.employees.developer_ai import DeveloperAI
+from app.employees.browser_ai import BrowserAI
 from app.employees.schemas import TaskInput, ExecutionResult
 from app.core.logging import logger
 
 
 class EmployeeFactory:
-    """Registry & Factory for all 12 AIOS AI Employees."""
+    """Registry & Factory for all AIOS AI Employees."""
 
     def __init__(self):
         self._roster: Dict[str, BaseEmployee] = {}
@@ -37,6 +39,8 @@ class EmployeeFactory:
             SalesAI(),
             HRAI(),
             CustomerSupportAI(),
+            DeveloperAI(),
+            BrowserAI(),
         ]
         for emp in employees:
             self._roster[emp.employee_id] = emp
