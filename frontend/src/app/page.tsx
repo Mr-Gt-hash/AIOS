@@ -5,6 +5,7 @@ import { VoiceAssistant } from "../components/VoiceAssistant";
 import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeManager } from "../components/EmployeeManager";
 import { WorkflowDashboardV2 } from "../components/WorkflowDashboardV2";
+import { MissionControl } from "../components/MissionControl";
 
 import { SaaSDashboard } from "../components/SaaSDashboard";
 import { KnowledgeBase } from "../components/KnowledgeBase";
@@ -17,7 +18,7 @@ import { ThreeDBackground } from "../components/ThreeDBackground";
 import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon, Database, Tv, Server } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube" | "launch">("ceo");
+  const [activeTab, setActiveTab] = useState<"mission" | "ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube" | "launch">("mission");
   const [isLightMode, setIsLightMode] = useState(false);
   const [timeStr, setTimeStr] = useState("");
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
@@ -125,6 +126,16 @@ export default function CommandCenter() {
             <div className="flex gap-2">
 
               <button
+                onClick={() => setActiveTab("mission")}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
+                  activeTab === "mission"
+                    ? "bg-indigo-600/15 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/5"
+                    : "border-transparent text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                <Cpu className="w-3.5 h-3.5" /> Mission Control
+              </button>
+              <button
                 onClick={() => setActiveTab("ceo")}
                 className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
                   activeTab === "ceo"
@@ -204,6 +215,7 @@ export default function CommandCenter() {
           {/* Conditional Display Area */}
           <div className="py-2">
 
+            {activeTab === "mission" && <MissionControl backendUrl={backendUrl} />}
             {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
             {activeTab === "employees" && <EmployeeManager backendUrl={backendUrl} />}
             {activeTab === "workflows" && <WorkflowDashboardV2 backendUrl={backendUrl} />}

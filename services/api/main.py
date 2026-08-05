@@ -1475,6 +1475,72 @@ async def trigger_manual_db_backup(claims: Dict[str, Any] = Depends(get_authenti
     return {"status": "success", "backup_filepath": backup_file, "message": "Simulated backup tarball uploaded onto S3 production bucket."}
 
 
+# ── AIOS V3 VOICE-FIRST ENDPOINTS (JARVIS ENGINE) ───────────────────────────
+
+@app.post("/api/v3/voice/process", tags=["Jarvis V3"])
+async def process_vocal_command(body: Dict[str, Any]):
+    phrase = body.get("phrase", "").strip()
+    if not phrase:
+        raise HTTPException(status_code=400, detail="Vocal phrase query is required.")
+
+    from services.voice.voice_engine import voice_engine
+    from services.voice.intent_router import intent_router
+    from services.manager.jarvis import jarvis_engine
+    from services.memory.vector_store import vector_store
+
+    # 1. Wake word verification
+    wake_detected = voice_engine.detect_wake_word(phrase)
+    
+    # 2. Extract clean instruction
+    clean_command = phrase.lower().replace("jarvis", "").strip()
+
+    # 3. Intent Routing
+    routing = intent_router.classify_intent(clean_command)
+
+    # 4. Dispatch Task Execution through Jarvis Engine
+    execution_result = await jarvis_engine.execute_chained_query(clean_command)
+
+    # 5. Log context into SQLite similarity store
+    vector_store.upsert_document(
+        doc_id=f"voice-{uuid.uuid4().hex[:6]}",
+        content=phrase,
+        metadata={"intent": routing["intent"], "status": execution_result["status"]}
+    )
+
+    # 6. Synthesize TTS response
+    tts_synthesis = voice_engine.text_to_speech(execution_result["voice_confirmation"])
+
+    return {
+        "wake_word_detected": wake_detected,
+        "clean_command": clean_command,
+        "intent": routing["intent"],
+        "target_agent": routing["target_agent"],
+        "execution_result": execution_result,
+        "voice_synthesis": tts_synthesis
+    }
+
+
+@app.post("/api/v3/system/desktop", tags=["Jarvis V3"])
+async def process_desktop_system_actions(body: Dict[str, Any]):
+    action = body.get("action")
+    level = body.get("level")
+
+    from services.system.desktop_control import desktop_control
+
+    if action == "volume":
+        if level is None:
+            raise HTTPException(status_code=400, detail="Volume level must be specified.")
+        return desktop_control.adjust_volume(int(level))
+    elif action == "brightness":
+        if level is None:
+            raise HTTPException(status_code=400, detail="Brightness level must be specified.")
+        return desktop_control.adjust_brightness(int(level))
+    elif action == "screenshot":
+        return desktop_control.take_screenshot()
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported system action: '{action}'")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("services.api.main:app", host="0.0.0.0", port=8000, reload=True)
