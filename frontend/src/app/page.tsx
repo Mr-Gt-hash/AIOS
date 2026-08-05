@@ -5,7 +5,7 @@ import { VoiceAssistant } from "../components/VoiceAssistant";
 import { CEODashboard } from "../components/CEODashboard";
 import { EmployeeManager } from "../components/EmployeeManager";
 import { WorkflowDashboardV2 } from "../components/WorkflowDashboardV2";
-import { JarvisPanel } from "../components/JarvisPanel";
+
 import { SaaSDashboard } from "../components/SaaSDashboard";
 import { KnowledgeBase } from "../components/KnowledgeBase";
 import { YouTubeDashboard } from "../components/YouTubeDashboard";
@@ -17,7 +17,7 @@ import { ThreeDBackground } from "../components/ThreeDBackground";
 import { Layers, ShieldCheck, Users, Workflow, Terminal, Cpu, Clock, Activity, Zap, RefreshCw, Sun, Moon, Database, Tv, Server } from "lucide-react";
 
 export default function CommandCenter() {
-  const [activeTab, setActiveTab] = useState<"jarvis" | "ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube" | "launch">("jarvis");
+  const [activeTab, setActiveTab] = useState<"ceo" | "employees" | "workflows" | "saas" | "knowledge" | "youtube" | "launch">("ceo");
   const [isLightMode, setIsLightMode] = useState(false);
   const [timeStr, setTimeStr] = useState("");
   const [confirmationData, setConfirmationData] = useState<{ isOpen: boolean; action: string; details: string }>({
@@ -123,16 +123,7 @@ export default function CommandCenter() {
           {/* Navigation Bar themed as a glowing HUD menu */}
           <div className="glass-card rounded-2xl p-2.5 border border-indigo-500/15 flex items-center justify-between flex-wrap gap-2">
             <div className="flex gap-2">
-              <button
-                onClick={() => setActiveTab("jarvis")}
-                className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
-                  activeTab === "jarvis"
-                    ? "bg-indigo-600/15 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/5"
-                    : "border-transparent text-gray-400 hover:text-gray-200"
-                }`}
-              >
-                <Terminal className="w-3.5 h-3.5" /> Jarvis Console
-              </button>
+
               <button
                 onClick={() => setActiveTab("ceo")}
                 className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-2 border ${
@@ -212,7 +203,7 @@ export default function CommandCenter() {
 
           {/* Conditional Display Area */}
           <div className="py-2">
-            {activeTab === "jarvis" && <JarvisPanel backendUrl={backendUrl} />}
+
             {activeTab === "ceo" && <CEODashboard backendUrl={backendUrl} />}
             {activeTab === "employees" && <EmployeeManager backendUrl={backendUrl} />}
             {activeTab === "workflows" && <WorkflowDashboardV2 backendUrl={backendUrl} />}
