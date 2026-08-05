@@ -100,8 +100,8 @@ class JarvisDesktopApp:
         preset_box = tk.Frame(left_pane, bg=self.c_bg_card, highlightbackground=self.c_border, highlightthickness=1, bd=0)
         preset_box.pack(fill="x", pady=5)
 
-        preset_header = tk.Label(preset_box, text="CHAINED PRESETS", font=("Space Grotesk", 8, "bold"), fg=self.c_cyan, bg=self.c_bg_card, pady=6)
-        preset_header.pack(fill="x", borderwidth=0)
+        preset_header = tk.Label(preset_box, text="CHAINED PRESETS", font=("Space Grotesk", 8, "bold"), fg=self.c_cyan, bg=self.c_bg_card, pady=6, bd=0)
+        preset_header.pack(fill="x")
 
         presets = [
             ("🔌 Connect YouTube Channel", "connect youtube channel Marketing then create video project Machine Learning Tutorial"),
