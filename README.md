@@ -63,16 +63,17 @@ cp config/.env.example config/.env
 ```
 
 ### 2. Backend Installation
+From the repository root, install the backend dependencies:
 ```bash
-cd backend
-pip install -r requirements.txt
+python -m pip install -r backend/requirements.txt
 ```
 
 ### 3. Running FastAPI Backend Server
+From the repository root, start the v2 API used by the frontend:
 ```bash
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn services.api.main:app --reload --port 8000
 ```
-Access interactive OpenAPI documentation at: `http://localhost:8000/docs`
+Access interactive OpenAPI documentation at `http://localhost:8000/docs` or verify the API is running at `http://localhost:8000/api/v2/health`.
 
 ---
 
